@@ -4,9 +4,8 @@
  *
  * Storage-only port: pwrap + MT6353 VEMC + eMMC, plus UART0.
  *
- * Sources: Flyme 6.3.0.0G intl for M3s, unpacked in
- * /srv/forge/android/flyme_fw/m3s/unpacked (build.prop, stock-0.dts,
- * kernel.bin).  Facts quoted per node below.
+ * Sources: Flyme 6.3.0.0G international for the M3s.
+ * Board data comes from build.prop, stock-0.dts and kernel.bin.
  *
  * SoC identity.  stock-0.dts says model = "MT6755" / compatible
  * "mediatek,MT6755" (stock-0.dts:4-5), which is the MT6755 family name
