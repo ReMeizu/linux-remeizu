@@ -10,7 +10,7 @@
  * sound/soc/mediatek/mt6755).
  *
  * Mixer control names follow the vendor MediaTek audio HAL and the open
- * ReMeizu HAL (fleet open-mtk-hal/audio_hw_remeizu_open.c):
+ * ReMeizu audio HAL (audio_hw_remeizu_open.c):
  * Audio_Speaker_Amp_Switch, Audio_Amp_L_Switch, Audio_Amp_R_Switch,
  * Voice_Amp_Switch, Speech_MD_Usage, Audio_MicSource1_Setting.
  *
