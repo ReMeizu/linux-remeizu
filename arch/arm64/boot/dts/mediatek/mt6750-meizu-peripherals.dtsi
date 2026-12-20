@@ -90,7 +90,35 @@
 	};
 };
 
+/*
+ * mtk-sd looks up both states during probe, even on a legacy eMMC bus.
+ * The board files do not enable HS200/HS400. Keep the same pinmux in
+ * both states and leave drive strength, pulls and I/O voltage unchanged.
+ */
+&mmc0 {
+	pinctrl-names = "default", "state_uhs";
+	pinctrl-0 = <&mmc0_pins>;
+	pinctrl-1 = <&mmc0_pins>;
+};
+
 &pio {
+	mmc0_pins: mmc0-pins {
+		/* MSDC0 DAT[7:0], CLK, CMD and RSTB. No HS400 strobe. */
+		pins {
+			pinmux = <(MTK_PIN_NO(178) | 1)>,
+				 <(MTK_PIN_NO(179) | 1)>,
+				 <(MTK_PIN_NO(180) | 1)>,
+				 <(MTK_PIN_NO(181) | 1)>,
+				 <(MTK_PIN_NO(182) | 1)>,
+				 <(MTK_PIN_NO(183) | 1)>,
+				 <(MTK_PIN_NO(184) | 1)>,
+				 <(MTK_PIN_NO(185) | 1)>,
+				 <(MTK_PIN_NO(186) | 1)>,
+				 <(MTK_PIN_NO(187) | 1)>,
+				 <(MTK_PIN_NO(188) | 1)>;
+		};
+	};
+
 	/*
 	 * Touch interrupt and reset.  INT on GPIO1 with the internal pull
 	 * disabled (stock ctp_pins_eint_as_int: bias-disable), reset on

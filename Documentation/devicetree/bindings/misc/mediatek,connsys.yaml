@@ -16,10 +16,12 @@ description: |
   window used for the firmware, the HIF rings and the MCU log buffer, and
   the BTIF serial transport that carries the STP protocol.
 
-  The node gathers the register windows needed to power the block up from
-  the AP side: the CONN MCU configuration block, the AP reset generator, the
-  top level clock gate, the sleep-power-manager controller and the CONN AXI
-  protection unit, plus the BTIF UART and its APDMA pair.
+  The node maps the exclusive CONNSYS register blocks (the CONN MCU
+  configuration block, the BTIF UART, and optionally the BTIF TX/RX APDMA
+  channels) and delegates shared SoC controllers to their owning subsystems:
+  SPM MTCMOS and INFRA TOPAXI bus protection via power-domains, the CONNSYS
+  CPU software reset via resets, and infracfg EMI remap / sleep mask via
+  mediatek,infracfg.
 
 properties:
   compatible:
@@ -29,23 +31,17 @@ properties:
       - mediatek,mt6797-connsys
 
   reg:
-    minItems: 6
-    maxItems: 8
+    minItems: 2
+    maxItems: 4
     description: |
-      Register windows, in this order: the CONN MCU configuration block,
-      the AP reset generator, topckgen, the SPM controller, the CONN AXI
-      protection block, the BTIF UART and optionally the BTIF TX and RX
-      APDMA blocks.
+      Exclusive register windows, in this order: the CONN MCU configuration
+      block, the BTIF UART, and optionally the BTIF TX and RX APDMA blocks.
 
   reg-names:
-    minItems: 6
-    maxItems: 8
+    minItems: 2
+    maxItems: 4
     items:
       - const: mcu
-      - const: ap_rgu
-      - const: topckgen
-      - const: spm
-      - const: axi
       - const: btif
       - const: btif_tx_dma
       - const: btif_rx_dma
@@ -77,6 +73,23 @@ properties:
       - const: connsys_cfg
       - const: connsys_emi
 
+  power-domains:
+    maxItems: 1
+    description: Phandle to the SPM CONN MTCMOS power domain.
+
+  resets:
+    maxItems: 1
+    description: Phandle to the TOPRGU CONNSYS CPU software reset line.
+
+  reset-names:
+    const: connsys_cpu
+
+  mediatek,infracfg:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: |
+      Phandle to the infracfg/infrasys syscon node used for EMI remapping
+      and SoC-specific CONN2AP sleep mask configuration.
+
   memory-region:
     maxItems: 1
     description: |
@@ -102,6 +115,10 @@ required:
   - compatible
   - reg
   - reg-names
+  - power-domains
+  - resets
+  - reset-names
+  - mediatek,infracfg
 
 additionalProperties: false
 
@@ -111,21 +128,22 @@ examples:
     #include <dt-bindings/interrupt-controller/irq.h>
 
     connsys: connsys@18070000 {
-        compatible = "mediatek,mt6735-connsys";
+        compatible = "mediatek,mt6755-connsys";
         reg = <0 0x18070000 0 0x1000>,
-              <0 0x10007000 0 0x1000>,
-              <0 0x10000000 0 0x1000>,
-              <0 0x10006000 0 0x1000>,
-              <0 0x18070000 0 0x1000>,
               <0 0x1100c000 0 0x1000>,
               <0 0x11000780 0 0x80>,
               <0 0x11000800 0 0x80>;
-        reg-names = "mcu", "ap_rgu", "topckgen", "spm", "axi",
-                    "btif", "btif_tx_dma", "btif_rx_dma";
-        interrupts = <GIC_SPI 90 IRQ_TYPE_LEVEL_LOW>,
+        reg-names = "mcu", "btif", "btif_tx_dma", "btif_rx_dma";
+        interrupts = <GIC_SPI 112 IRQ_TYPE_LEVEL_LOW>,
                      <GIC_SPI 111 IRQ_TYPE_LEVEL_LOW>,
-                     <GIC_SPI 112 IRQ_TYPE_LEVEL_LOW>;
-        interrupt-names = "btif", "btif_tx_dma", "btif_rx_dma";
-        mediatek,connsys-chip-id = <0x6735>;
+                     <GIC_SPI 116 IRQ_TYPE_LEVEL_LOW>,
+                     <GIC_SPI 237 IRQ_TYPE_LEVEL_LOW>,
+                     <GIC_SPI 239 IRQ_TYPE_LEVEL_LOW>;
+        interrupt-names = "btif", "btif_tx_dma", "btif_rx_dma", "bgf", "wdt";
+        power-domains = <&spm 3>;
+        resets = <&watchdog 12>;
+        reset-names = "connsys_cpu";
+        mediatek,infracfg = <&infrasys>;
+        mediatek,connsys-chip-id = <0x6755>;
         status = "disabled";
     };

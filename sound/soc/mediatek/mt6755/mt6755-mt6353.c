@@ -2,9 +2,10 @@
 /*
  * mt6755-mt6353.c  --  MT6750 + MT6353 ALSA SoC machine driver
  *
- * Sound card for the MT6750 phones whose audio codec is the MT6353 PMIC,
- * which is register compatible with the MT6351 (same MTKAIF ADDA interface
- * and same DAI naming used by the vendor audio HAL).
+ * Sound card for the MT6750 phones whose audio codec is the dedicated
+ * MT6353 PMIC codec driver (sound/soc/codecs/mt6353.c, DAI
+ * "mt6353-snd-codec-aif1"). MT6353 is NOT register-compatible with
+ * MT6328 or MT6351.
  * The front-end DAIs keep the vendor HAL names: the playback path is
  * "Playback_1" (AFE DL1, the MT6353 "normal audio" path) and "Playback_2"
  * (AFE DL2, the "speech" path used by voice calls), both rendered by the
@@ -22,12 +23,13 @@
 
 #include "mt6755-afe-common.h"
 
-#define MT6750_CODEC_DAI	"mt6328-snd-codec-aif1"
+#define MT6750_CODEC_DAI	"mt6353-snd-codec-aif1"
 
 enum {
 	LINK_PLAYBACK_1,
 	LINK_PLAYBACK_2,
 	LINK_CAPTURE_1,
+	LINK_PRIMARY_CODEC,
 	LINK_VOICE_MD1,
 };
 
@@ -39,8 +41,13 @@ static const struct snd_soc_dapm_widget mt6750_widgets[] = {
 };
 
 static const struct snd_soc_dapm_route mt6750_routes[] = {
-	{"Headset Mic", NULL, "Mic Bias"},
-	{"Main Mic", NULL, "Mic Bias"},
+	{"Headphone", NULL, "Headphone L"},
+	{"Headphone", NULL, "Headphone R"},
+	{"Speaker", NULL, "Speaker Out"},
+	{"AIN0", NULL, "Main Mic"},
+	{"AIN1", NULL, "Headset Mic"},
+	{"Main Mic", NULL, "Mic Bias 0"},
+	{"Headset Mic", NULL, "Mic Bias 1"},
 };
 
 static struct snd_soc_jack mt6750_headset_jack;
@@ -60,9 +67,14 @@ SND_SOC_DAILINK_DEFS(capture_1,
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
 
+SND_SOC_DAILINK_DEFS(primary_codec,
+	DAILINK_COMP_ARRAY(COMP_CPU("ADDA")),
+	DAILINK_COMP_ARRAY(COMP_CODEC(NULL, MT6750_CODEC_DAI)),
+	DAILINK_COMP_ARRAY(COMP_EMPTY()));
+
 SND_SOC_DAILINK_DEFS(voice_md1,
 	DAILINK_COMP_ARRAY(COMP_CPU("PCM 1")),
-	DAILINK_COMP_ARRAY(COMP_CODEC(NULL, MT6750_CODEC_DAI)),
+	DAILINK_COMP_ARRAY(COMP_DUMMY()),
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
 
 static struct snd_soc_dai_link mt6750_mt6353_dai_links[] = {
@@ -95,6 +107,12 @@ static struct snd_soc_dai_link mt6750_mt6353_dai_links[] = {
 		SND_SOC_DAILINK_REG(capture_1),
 	},
 	/* BE */
+	[LINK_PRIMARY_CODEC] = {
+		.name = "Primary Codec",
+		.no_pcm = 1,
+		.ignore_suspend = 1,
+		SND_SOC_DAILINK_REG(primary_codec),
+	},
 	[LINK_VOICE_MD1] = {
 		.name = "Voice_MD1",
 		.stream_name = "Voice_MD1_Playback",
@@ -169,8 +187,8 @@ static int mt6750_mt6353_dev_probe(struct platform_device *pdev)
 	for (i = 0; i < ARRAY_SIZE(mt6750_mt6353_dai_links); i++)
 		links[i].platforms->of_node = platform_node;
 
-	links[LINK_VOICE_MD1].codecs->of_node = codec_node;
-	links[LINK_VOICE_MD1].init = mt6750_mt6353_init;
+	links[LINK_PRIMARY_CODEC].codecs->of_node = codec_node;
+	links[LINK_PRIMARY_CODEC].init = mt6750_mt6353_init;
 
 	ret = devm_snd_soc_register_card(&pdev->dev, card);
 	if (ret)

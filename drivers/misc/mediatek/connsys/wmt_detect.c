@@ -50,13 +50,17 @@ u32 connsys_soc_chip_id(struct connsys_dev *cd)
 
 int connsys_set_chip_id(struct connsys_dev *cd, u32 chip_id)
 {
+	const struct connsys_soc_data *soc = connsys_soc_by_chip_id(chip_id);
+
 	lockdep_assert_held(&cd->lock);
 
-	if (!connsys_soc_by_chip_id(chip_id))
+	if (!soc)
 		return -EOPNOTSUPP;
+	/* probe checked register offsets for this layout only. */
+	if (soc != cd->soc)
+		return -EINVAL;
 
 	cd->chip_id = chip_id;
-	cd->soc = connsys_soc_by_chip_id(chip_id);
 
 	return 0;
 }
@@ -66,6 +70,8 @@ int connsys_set_chip_id(struct connsys_dev *cd, u32 chip_id)
  *
  * Maps the register windows, powers the block, wires the shared DRAM
  * window and requests the interrupts.  Called from COMBO_IOCTL_DO_MODULE_INIT.
+ *
+ * @cd: CONSYS device
  */
 int connsys_module_init(struct connsys_dev *cd)
 {
@@ -176,8 +182,13 @@ static long connsys_detect_ioctl(struct file *filp, unsigned int cmd,
 		return 0;
 
 	case COMBO_IOCTL_DO_MODULE_INIT:
-		if (arg)
-			connsys_set_chip_id(cd, arg);
+		if (arg) {
+			mutex_lock(&cd->lock);
+			ret = connsys_set_chip_id(cd, arg);
+			mutex_unlock(&cd->lock);
+			if (ret)
+				return ret;
+		}
 		return connsys_module_init(cd);
 
 	case COMBO_IOCTL_MODULE_CLEANUP:
@@ -227,16 +238,20 @@ static int connsys_probe(struct platform_device *pdev)
 	cd->timeout_ms = 100;
 	/* Optional interrupts: the bindings differ slightly per SoC. */
 	ret = platform_get_irq_byname_optional(pdev, "bgf");
+	if (ret == -EPROBE_DEFER)
+		return ret;
 	cd->bgf_irq = ret > 0 ? ret : -ENXIO;
 	ret = platform_get_irq_byname_optional(pdev, "wdt");
+	if (ret == -EPROBE_DEFER)
+		return ret;
 	cd->wdt_irq = ret > 0 ? ret : -ENXIO;
 	ret = platform_get_irq_byname_optional(pdev, "conn2ap");
+	if (ret == -EPROBE_DEFER)
+		return ret;
 	cd->conn2ap_irq = ret > 0 ? ret : -ENXIO;
 	cd->state = CONNSYS_POWER_OFF;
 
-	ret = kfifo_alloc(&cd->launch_fifo, CONNSYS_LAUNCH_FIFO, GFP_KERNEL);
-	if (ret)
-		return ret;
+	INIT_KFIFO(cd->launch_fifo);
 
 	ret = of_property_read_u32(pdev->dev.of_node, "mediatek,connsys-chip-id",
 				   &cd->chip_id);

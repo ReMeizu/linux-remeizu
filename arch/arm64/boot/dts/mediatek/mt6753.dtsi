@@ -100,3 +100,19 @@
 &afe {
 	compatible = "mediatek,mt6753-audio", "mediatek,mt6735-audio";
 };
+
+/*
+ * MT6753 (M2 Note / M5s) uses APDMA channels at 0x11000900/0x11000980
+ * (SPI 113/114) and BGF/WDT SPI 229/227 (verified from stock m2note/m5s DTBs).
+ */
+&connsys {
+	reg = <0 0x18070000 0 0x1000>,
+	      <0 0x1100c000 0 0x1000>,
+	      <0 0x11000900 0 0x80>,
+	      <0 0x11000980 0 0x80>;
+	interrupts = <GIC_SPI 90 IRQ_TYPE_LEVEL_LOW>,
+		     <GIC_SPI 113 IRQ_TYPE_LEVEL_LOW>,
+		     <GIC_SPI 114 IRQ_TYPE_LEVEL_LOW>,
+		     <GIC_SPI 229 IRQ_TYPE_LEVEL_LOW>,
+		     <GIC_SPI 227 IRQ_TYPE_LEVEL_LOW>;
+};

@@ -12,10 +12,16 @@
  * MT6797 uses the MT6797-style SPM register layout, NOT the MT8173 one the
  * generic SPM_* defines in mtk-pm-domains.h describe (those have
  * MFG_PWR_CON at 0x214 / PWR_STATUS at 0x60c), so raw offsets are used on
- * purpose below.  The values come from the in-tree legacy scpsys data
- * (drivers/pmdomain/mediatek/mtk-scpsys.c, scp_domain_data_mt6797 and
- * SPM_PWR_STATUS_MT6797), which is itself taken from the vendor SPM
- * headers (spm_v2/mt_spm_reg_mt6797.h).
+ * purpose below. The control offsets come from the vendor SPM headers
+ * (spm_v2/mt_spm_reg_mt6797.h: VDE_PWR_CON 0x300, MJC_PWR_CON 0x310,
+ * MFG_ASYNC_PWR_CON 0x334, MFG_PWR_CON 0x338, MFG_CORE0..3_PWR_CON
+ * 0x340..0x34c, PWR_STATUS 0x180 / PWR_STATUS_2ND 0x184).
+ *
+ * Power-state bits: the vendor sub-system table
+ * (mt6797/mt_clkmgr.c:320-362, syss[] sta_mask) is the authoritative
+ * source, and it is self-consistent with the control offsets above:
+ * MFG_CORE3..CORE0 = 8..11, MFG = 12, MFG_ASYNC = 13, MJC = 20, VDEC
+ * = 7.
  *
  * The defined domains are the ones the current boards need - VDEC, MJC
  * and the GPU chain.  The remaining MT6797 domains (VENC, ISP, MM, AUDIO)
@@ -55,35 +61,35 @@ static const struct scpsys_domain_data scpsys_domain_data_mt6797[] = {
 	},
 	[MT6797_POWER_DOMAIN_MFG] = {
 		.name = "mfg",
-		.sta_mask = BIT(4),
+		.sta_mask = BIT(12),
 		.ctl_offs = 0x0338,
 		.pwr_sta_offs = 0x0180,
 		.pwr_sta2nd_offs = 0x0184,
 	},
 	[MT6797_POWER_DOMAIN_MFG_CORE0] = {
 		.name = "mfg_core0",
-		.sta_mask = BIT(12),
+		.sta_mask = BIT(11),
 		.ctl_offs = 0x0340,
 		.pwr_sta_offs = 0x0180,
 		.pwr_sta2nd_offs = 0x0184,
 	},
 	[MT6797_POWER_DOMAIN_MFG_CORE1] = {
 		.name = "mfg_core1",
-		.sta_mask = BIT(22),
+		.sta_mask = BIT(10),
 		.ctl_offs = 0x0344,
 		.pwr_sta_offs = 0x0180,
 		.pwr_sta2nd_offs = 0x0184,
 	},
 	[MT6797_POWER_DOMAIN_MFG_CORE2] = {
 		.name = "mfg_core2",
-		.sta_mask = BIT(23),
+		.sta_mask = BIT(9),
 		.ctl_offs = 0x0348,
 		.pwr_sta_offs = 0x0180,
 		.pwr_sta2nd_offs = 0x0184,
 	},
 	[MT6797_POWER_DOMAIN_MFG_CORE3] = {
 		.name = "mfg_core3",
-		.sta_mask = BIT(24),
+		.sta_mask = BIT(8),
 		.ctl_offs = 0x034c,
 		.pwr_sta_offs = 0x0180,
 		.pwr_sta2nd_offs = 0x0184,
@@ -96,6 +102,25 @@ static const struct scpsys_domain_data scpsys_domain_data_mt6797[] = {
 		.pwr_sta2nd_offs = 0x0184,
 		.sram_pdn_bits = GENMASK(8, 8),
 		.sram_pdn_ack_bits = GENMASK(12, 12),
+	},
+	/*
+	 * Connectivity (CONNSYS) MTCMOS, VERIFIED-FROM-STOCK
+	 * (meizu_mx6_m95/kernel/m685/drivers/clk/mediatek/clk-mt6797-pg.c:
+	 * 137,193,199,254-262,565-652):
+	 *   CONN_PWR_CON   = SPM + 0x032c
+	 *   PWR_STATUS     = SPM + 0x0180 / 0x0184, bit 1
+	 *   SRAM PDN       = none (unused in spm_mtcmos_ctrl_conn)
+	 *   CONN_PROT_MASK = INFRA TOPAXI bits 17 and 18 (0x220 / 0x228)
+	 */
+	[MT6797_POWER_DOMAIN_CONN] = {
+		.name = "conn",
+		.sta_mask = BIT(1),
+		.ctl_offs = 0x032c,
+		.pwr_sta_offs = 0x0180,
+		.pwr_sta2nd_offs = 0x0184,
+		.bp_cfg = {
+			BUS_PROT_INFRA_UPDATE_TOPAXI(BIT(17) | BIT(18)),
+		},
 	},
 };
 

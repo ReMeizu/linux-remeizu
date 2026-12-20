@@ -181,6 +181,8 @@ void connsys_stp_exit(struct connsys_dev *cd)
  *
  * Scheduled by the BTIF interrupt (and by the in-band paths when the STP
  * link is polled).
+ *
+ * @work: work item
  */
 void connsys_rx_work(struct work_struct *work)
 {
@@ -241,6 +243,11 @@ void connsys_stp_reset(struct connsys_dev *cd)
  * Returns the number of payload bytes handed to the transport, or a
  * negative errno.  A retryable condition (window or request buffer full)
  * yields -EAGAIN so that callers can wait and retry.
+ *
+ * @cd: CONSYS device
+ * @type: STP channel
+ * @data: payload
+ * @len: payload length
  */
 int connsys_stp_send(struct connsys_dev *cd, u8 type, const u8 *data,
 		     size_t len)
@@ -379,6 +386,10 @@ static void stp_process_frame(struct connsys_dev *cd, const u8 *payload,
 
 /**
  * connsys_stp_input - feed bytes coming from BTIF into the parser
+ *
+ * @cd: CONSYS device
+ * @buf: received bytes
+ * @len: number of bytes
  */
 int connsys_stp_input(struct connsys_dev *cd, const u8 *buf, size_t len)
 {
@@ -481,6 +492,11 @@ int connsys_stp_input(struct connsys_dev *cd, const u8 *buf, size_t len)
  *
  * The caller must provide a buffer of at least CONNSYS_BTIF_MAX_LEN bytes.
  * Returns the payload length, 0 when nothing is queued.
+ *
+ * @cd: CONSYS device
+ * @type: STP channel
+ * @buf: destination buffer
+ * @len: buffer size
  */
 size_t connsys_stp_read(struct connsys_dev *cd, u8 type, u8 *buf, size_t len)
 {

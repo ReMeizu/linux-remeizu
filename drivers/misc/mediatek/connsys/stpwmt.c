@@ -39,6 +39,9 @@
  * connsys_launch_request - queue a command for the userspace launcher
  *
  * Returns 0 when queued, -ENODEV when no launcher is attached.
+ *
+ * @cd: CONSYS device
+ * @cmd: requested launcher command
  */
 int connsys_launch_request(struct connsys_dev *cd, enum connsys_launch_cmd cmd)
 {
@@ -68,6 +71,9 @@ int connsys_launch_request(struct connsys_dev *cd, enum connsys_launch_cmd cmd)
  * Closing /dev/stpwmt means "start the MCU with the registered patches";
  * a launcher that dies while the request is pending means "keep the MCU in
  * its boot ROM", which still allows the STP link to be used for coredumps.
+ *
+ * @cd: CONSYS device
+ * @run_boot: true to boot the MCU firmware
  */
 void connsys_boot_decision(struct connsys_dev *cd, bool run_boot)
 {
@@ -101,6 +107,8 @@ void connsys_boot_decision(struct connsys_dev *cd, bool run_boot)
  *
  * Called by the module init path: from now on the transport is blocked
  * until the launcher decides, and it is asked to load the MCU patches.
+ *
+ * @cd: CONSYS device
  */
 int connsys_boot_barrier(struct connsys_dev *cd)
 {
@@ -125,6 +133,8 @@ int connsys_boot_barrier(struct connsys_dev *cd)
 
 /**
  * connsys_launcher_gone - release everything tied to the launcher process
+ *
+ * @cd: CONSYS device
  */
 void connsys_launcher_gone(struct connsys_dev *cd)
 {

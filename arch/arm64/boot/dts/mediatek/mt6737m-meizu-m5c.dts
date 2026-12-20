@@ -240,12 +240,15 @@
 	};
 
 	/*
-	 * Front camera: Samsung S5K5E8 (5 Mpix, 2-lane CSI-2) at 0x3c on i2c0.
+	 * Front camera: Samsung S5K5E8 (5 Mpix, 2-lane CSI-2) on i2c0.
+	 * Live M5c probe & stock vmlinux disassembly prove 8-bit MTK write ID
+	 * 0x30 (sensor ID 0x5e80) -> 7-bit I2C address 0x18 (stock DT 0x3c
+	 * is only a placeholder overwritten by i2c_write_id >> 1).
 	 * Stock pins: CMRST1 = GPIO11, CMPDN1 = GPIO12.
 	 */
-	camera_front: camera@3c {
+	camera_front: camera@18 {
 		compatible = "samsung,s5k5e8";
-		reg = <0x3c>;
+		reg = <0x18>;
 		avdd-supply = <&mt6328_vcama_reg>;
 		dovdd-supply = <&mt6328_vcam_io_reg>;
 		dvdd-supply = <&mt6328_vcamd_reg>;

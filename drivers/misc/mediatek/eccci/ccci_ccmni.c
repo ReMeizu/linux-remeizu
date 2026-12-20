@@ -391,6 +391,24 @@ void ccci_ccmni_xoff_hint(struct ccci_modem *md, int ch)
 
 void ccci_ccmni_set_carrier(struct ccci_modem *md, bool up)
 {
+	if (!md->net)
+		return;
+
+	/*
+	 * netif_carrier_on() may trigger a link watch event which sleeps, so
+	 * the transition runs from a work item instead of the caller context.
+	 * The workqueue never runs before probe finished initialising the
+	 * modem, the only other caller is the boot state machine.
+	 */
+	WRITE_ONCE(md->net_up, up);
+	queue_work(system_wq, &md->carrier_work);
+}
+
+void ccci_ccmni_update_carrier(struct work_struct *work)
+{
+	struct ccci_modem *md = container_of(work, struct ccci_modem,
+					     carrier_work);
+	bool up = READ_ONCE(md->net_up);
 	unsigned int i;
 
 	if (!md->net)

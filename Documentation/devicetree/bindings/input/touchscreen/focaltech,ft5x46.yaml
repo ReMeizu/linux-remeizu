@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/input/touchscreen/focaltech,ft5x46.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: FocalTech FT5x46 / FT5x26 and FT8716 TDDI capacitive touch controller
+
+maintainers:
+  - ReMeizu <maintainers@remeizu.org>
+
+description: |
+  FocalTech controllers that speak the FT5x0x register/event protocol
+  (touch points at 0x00, status at 0x02, chip id at 0xa3, power mode at
+  0xa5).  Meizu ships them as standalone touch chips (FT5x46 on the M3 Note,
+  FT5x26 on the U10/M6 family) and as the touch half of the FT8716 TDDI
+  panel on the MX6, where the controller sits on the same I2C bus as the
+  panel bias chip.
+
+  This binding is for the driver that trusts the device tree instead of
+  probing the identification registers, adds an ESD watchdog and owns the
+  suspend/resume power sequence (drivers/input/touchscreen/focaltech_tddi.c).
+  Panels whose controller is described by the generic edt-ft5x06 binding
+  keep using "focaltech,ft5426" and friends.
+
+properties:
+  compatible:
+    enum:
+      - focaltech,ft5x26
+      - focaltech,ft5x46
+      - focaltech,ft8716-tddi
+
+  reg:
+    maxItems: 1
+    description: I2C address of the controller (0x38 on all Meizu boards).
+
+  interrupts:
+    maxItems: 1
+    description: Touch interrupt line, normally active low.
+
+  interrupt-names:
+    const: irq
+
+  reset-gpios:
+    maxItems: 1
+    description: |
+      Active-low reset line. The driver drives the line logically (asserted
+      is a GPIO value of 1), so the polarity here must describe the pad.
+
+  vcc-supply:
+    description: Analogue supply of the controller.
+
+  iovcc-supply:
+    description: I/O supply of the controller.
+
+  focaltech,max-touch-number:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    minimum: 1
+    maximum: 10
+    description: Number of contact slots the controller reports.
+
+  touchscreen-size-x: true
+  touchscreen-size-y: true
+  touchscreen-inverted-x: true
+  touchscreen-inverted-y: true
+  touchscreen-swapped-x-y: true
+
+required:
+  - compatible
+  - reg
+  - interrupts
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+    #include <dt-bindings/interrupt-controller/irq.h>
+
+    i2c {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        touchscreen@38 {
+            compatible = "focaltech,ft5x46";
+            reg = <0x38>;
+            interrupt-parent = <&pio>;
+            interrupts = <1 IRQ_TYPE_EDGE_FALLING>;
+            reset-gpios = <&pio 10 GPIO_ACTIVE_LOW>;
+            touchscreen-size-x = <1080>;
+            touchscreen-size-y = <1920>;
+            focaltech,max-touch-number = <5>;
+        };
+    };
+...

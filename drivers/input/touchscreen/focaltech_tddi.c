@@ -158,8 +158,10 @@ static void focaltech_power_off(void *ctx)
  * focaltech_reset() - pulse the reset line and let the firmware start
  * @data: controller state
  *
- * The FT5x46 starts reporting 200 ms after reset is released; the vendor
- * driver waits the same before the first register access.
+ * The reset line is driven logically (asserted = 1), so the board node must
+ * describe it ACTIVE_LOW when the pad is active-high as on every Meizu
+ * panel.  Both pulses are the vendor timing: 20 ms asserted, then the chip
+ * needs 200 ms after release before it answers on i2c.
  */
 static void focaltech_reset(struct focaltech_data *data)
 {

@@ -1257,7 +1257,6 @@ static int mt6328_codec_driver_probe(struct platform_device *pdev)
 
 static const struct of_device_id mt6328_of_match[] = {
 	{ .compatible = "mediatek,mt6328-sound", },
-	{ .compatible = "mediatek,mt6353-sound", },
 	{}
 };
 MODULE_DEVICE_TABLE(of, mt6328_of_match);

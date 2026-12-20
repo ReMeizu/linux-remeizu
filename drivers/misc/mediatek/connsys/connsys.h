@@ -16,6 +16,8 @@
 #include <linux/interrupt.h>
 #include <linux/kfifo.h>
 #include <linux/mutex.h>
+#include <linux/regmap.h>
+#include <linux/reset.h>
 #include <linux/sizes.h>
 #include <linux/spinlock.h>
 #include <linux/timer.h>
@@ -49,6 +51,12 @@ enum connsys_power_state {
  * @regs:     mapped register blocks
  * @reg_phys: physical addresses, for diagnostics
  * @btif:     BTIF UART register window
+ * @btif_phys: physical address of BTIF register window
+ * @btif_irq: BTIF interrupt number
+ * @infracfg: shared infracfg/infrasys syscon regmap (EMI remap, sleep mask)
+ * @rst_cpu:  TOPRGU CONNSYS CPU software reset control (bit 12)
+ * @pm_runtime_enabled: true once runtime PM is enabled on the device
+ * @clk_cfg_enabled: true while the CONNSYS AP bus clock is enabled
  * @clk_*:    clocks used by the CONN and BTIF blocks
  * @chip_id:  SoC chip id as reported to userspace
  * @lock:     serialises the whole control plane (power, functions, WMT)
@@ -77,6 +85,11 @@ struct connsys_dev {
 	phys_addr_t btif_phys;
 	int btif_irq;
 
+	struct regmap *infracfg;
+	struct reset_control *rst_cpu;
+	bool pm_runtime_enabled;
+	bool clk_cfg_enabled;
+
 	struct clk *clk_cfg;
 	struct clk *clk_emi;
 	struct clk *clk_btif;
@@ -98,7 +111,7 @@ struct connsys_dev {
 
 	struct pid *launcher_pid;
 	wait_queue_head_t launcher_wq;
-	struct kfifo launch_fifo;
+	DECLARE_KFIFO(launch_fifo, unsigned char, CONNSYS_LAUNCH_FIFO);
 	spinlock_t launch_lock;
 	bool boot_pending;
 	bool boot_done;

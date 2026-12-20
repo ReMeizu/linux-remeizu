@@ -219,6 +219,10 @@ static const u8 wmt_patch_p_addr_evt[] = {
 
 /**
  * connsys_wmt_send - queue one command on the WMT channel
+ *
+ * @cd: CONSYS device
+ * @cmd: command bytes
+ * @len: command length
  */
 int connsys_wmt_send(struct connsys_dev *cd, const u8 *cmd, size_t len)
 {
@@ -230,6 +234,11 @@ int connsys_wmt_send(struct connsys_dev *cd, const u8 *cmd, size_t len)
  *
  * Returns the event length, 0 on timeout or a negative errno when the
  * launcher died or the exchange was interrupted.
+ *
+ * @cd: CONSYS device
+ * @buf: event buffer
+ * @len: buffer size
+ * @timeout: wait timeout in jiffies
  */
 int connsys_wmt_recv(struct connsys_dev *cd, u8 *buf, size_t len,
 		     unsigned long timeout)
@@ -268,6 +277,10 @@ void connsys_wmt_abort(struct connsys_dev *cd)
  * connsys_wmt_rx - hand a received WMT event to the command engine
  *
  * Called from the STP RX path.
+ *
+ * @cd: CONSYS device
+ * @buf: event bytes
+ * @len: event length
  */
 void connsys_wmt_rx(struct connsys_dev *cd, const u8 *buf, size_t len)
 {
@@ -305,6 +318,10 @@ void connsys_wmt_rx(struct connsys_dev *cd, const u8 *buf, size_t len)
  * Each entry is sent and its expected event consumed.  Mismatches are
  * logged but do not abort the script, as the vendor driver keeps going for
  * the optional tables; transport errors do abort.
+ *
+ * @cd: CONSYS device
+ * @script: command table
+ * @n: number of entries
  */
 int connsys_wmt_send_script(struct connsys_dev *cd,
 			    const struct connsys_script *script, size_t n)
@@ -349,6 +366,12 @@ int connsys_wmt_send_script(struct connsys_dev *cd,
  *
  * The MCU applies the masked write and answers with one register status
  * event.  Used for the RF front-end configuration (PALDO and AFE tuning).
+ *
+ * @cd: CONSYS device
+ * @addr: register address
+ * @val: value to write
+ * @mask: write mask
+ * @name: command name for diagnostics
  */
 int connsys_wmt_reg_write(struct connsys_dev *cd, u32 addr, u32 val,
 			  u32 mask, const char *name)
@@ -415,6 +438,11 @@ void connsys_patch_reset(struct connsys_dev *cd)
  * Called from WMT_IOCTL_SET_PATCH_INFO.  The firmware is requested right
  * away so that a missing or broken file is reported to the launcher before
  * the download starts.
+ *
+ * @cd: CONSYS device
+ * @seq: 1-based download order
+ * @name: firmware file name
+ * @address: four RAM address bytes
  */
 const struct firmware *
 connsys_patch_register(struct connsys_dev *cd, int seq, const char *name,
@@ -520,6 +548,10 @@ static int connsys_patch_set_region(struct connsys_dev *cd)
  * The segment is split in WMT_PATCH_FRAG_SIZE fragments, each prefixed by
  * the five-byte patch command (first/middle/last flag plus the fragment
  * length).  The MCU acknowledges every fragment.
+ *
+ * @cd: CONSYS device
+ * @seq: patch slot index
+ * @fw: loaded firmware
  */
 static int connsys_patch_download(struct connsys_dev *cd, int seq,
 				  const struct firmware *fw)
@@ -678,6 +710,8 @@ static int connsys_wmt_query_stp(struct connsys_dev *cd)
  *   5. Wi-Fi/LTE coexistence tables
  *   6. RF calibration
  *   7. coredump level, WMT coexistence, co-clock and FM strap
+ *
+ * @cd: CONSYS device
  */
 int connsys_wmt_power_on(struct connsys_dev *cd)
 {
@@ -817,6 +851,8 @@ err_out:
 
 /**
  * connsys_wmt_power_off - freeze the MCU side of the transport
+ *
+ * @cd: CONSYS device
  */
 void connsys_wmt_power_off(struct connsys_dev *cd)
 {

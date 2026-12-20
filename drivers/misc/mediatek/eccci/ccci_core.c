@@ -112,7 +112,10 @@ static void ccci_set_state(struct ccci_modem *md, enum ccci_md_state state)
 		  ccci_md_state_name(state));
 	WRITE_ONCE(md->state, state);
 
-	/* The network carriers follow the modem. */
+	/*
+	 * The network carriers follow the modem. Only a ready modem may see
+	 * a carrier, and only once ccmni_init() published the devices.
+	 */
 	ccci_ccmni_set_carrier(md, state == CCCI_STATE_READY);
 }
 
@@ -1127,6 +1130,7 @@ static int ccci_probe(struct platform_device *pdev)
 		return ret;
 
 	INIT_WORK(&md->boot_work, ccci_boot_work);
+	INIT_WORK(&md->carrier_work, ccci_ccmni_update_carrier);
 	INIT_DELAYED_WORK(&md->poll_work, ccci_poll_work);
 
 	md->cldma = devm_kzalloc(dev, sizeof(*md->cldma), GFP_KERNEL);
@@ -1201,6 +1205,7 @@ static void ccci_remove(struct platform_device *pdev)
 
 	ccci_md_power_off(md, "driver removal");
 	cancel_delayed_work_sync(&md->poll_work);
+	flush_work(&md->carrier_work);
 	debugfs_remove_recursive(md->debug_root);
 	md->debug_root = NULL;
 	WRITE_ONCE(md->state, CCCI_STATE_INVALID);

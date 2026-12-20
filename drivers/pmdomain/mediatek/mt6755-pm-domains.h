@@ -89,6 +89,25 @@ static const struct scpsys_domain_data scpsys_domain_data_mt6755[] = {
 			BUS_PROT_INFRA_UPDATE_TOPAXI(BIT(21)),
 		},
 	},
+	/*
+	 * Connectivity (CONNSYS) MTCMOS, VERIFIED-FROM-STOCK
+	 * (u10-kernel-318/drivers/clk/mediatek/clk-mt6755-pg.c:130,170,199,
+	 * 440-505 and l681-44/.../clk-mt6755-pg.c:260,329,604-669):
+	 *   CONN_PWR_CON   = SPM + 0x032c
+	 *   PWR_STATUS     = SPM + 0x0180 / 0x0184, bit 1
+	 *   SRAM PDN       = none (unused in spm_mtcmos_ctrl_connsys)
+	 *   CONN_PROT_MASK = INFRA TOPAXI bits 13 and 14 (0x220 / 0x228)
+	 */
+	[MT6755_POWER_DOMAIN_CONN] = {
+		.name = "conn",
+		.sta_mask = BIT(1),
+		.ctl_offs = 0x032c,
+		.pwr_sta_offs = 0x0180,
+		.pwr_sta2nd_offs = 0x0184,
+		.bp_cfg = {
+			BUS_PROT_INFRA_UPDATE_TOPAXI(BIT(13) | BIT(14)),
+		},
+	},
 };
 
 static const struct scpsys_soc_data mt6755_scpsys_data = {

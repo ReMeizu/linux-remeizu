@@ -57,6 +57,22 @@ config DRM_SIMPLEDRM
 	  On x86 BIOS or UEFI systems, you should also select SYSFB_SIMPLEFB
 	  to use UEFI and VESA framebuffers.
 
+config DRM_SIMPLEDRM_MT6750_LK
+	bool "Use Meizu M3s and U10 LK framebuffer tags"
+	depends on ARM64 && ARCH_MEDIATEK && OF && DRM_SIMPLEDRM=y
+	help
+	  Register an existing LK scanout on supported Meizu MT6750 boards
+	  only when firmware already excluded its memory from Linux RAM.
+	  This requires an intact display configuration from the bootloader.
+
+config DRM_SIMPLEDRM_MEIZU_OTHER_LK
+	bool "Use Meizu L681, M2 Note and M5s LK framebuffer tags"
+	depends on ARM64 && ARCH_MEDIATEK && OF && DRM_SIMPLEDRM=y
+	help
+	  Register an existing LK scanout on supported Meizu MT6755/MT6753
+	  boards without a native DSI panel driver only when firmware already
+	  excluded its memory from Linux RAM.
+
 config DRM_VESADRM
 	tristate "VESA framebuffer driver"
 	depends on DRM && MMU && X86 && (!SYSFB_SIMPLEFB || COMPILE_TEST)

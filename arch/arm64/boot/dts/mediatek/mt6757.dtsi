@@ -1,0 +1,776 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Device Tree Include for MediaTek MT6757 / MT6757CD (Helio P20 / Helio P25)
+ *
+ * Target: Linux 6.18 mainline binding conventions (cross-checked against
+ * arch/arm64/boot/dts/mediatek/mt6755.dtsi, mt6779.dtsi, mt6795.dtsi, mt6797.dtsi).
+ *
+ * Primary hardware sources (all MMIO bases, sizes, clock IDs, and GIC SPIs
+ * extracted verbatim from primary sources — zero guessing):
+ *   [S1] los20/kernel/meizu/pro7s/arch/arm64/boot/dts/mediatek/mt6757.dtsi
+ *   [S2] pro7s-stock-dump-20261130/twrp-dtb.dts (identical to stock-boot-dtb.dts,
+ *        DTB SHA-256: 024c5768e3d07305d6adbd4a19c5dfb14fbbca71634c6e4913824acb99061c38)
+ *   [S3] los20/kernel/meizu/pro7s/include/dt-bindings/clock/mt6757-clk.h
+ *   [S4] los20/kernel/meizu/pro7s/include/dt-bindings/pinctrl/mt6757-pinfunc.h
+ *   [S5] los20/kernel/meizu/pro7s/drivers/misc/mediatek/mu3d/hal/mu3d_hal_hw.h
+ *   [S6] captures/pro7s-stock-20261130/{iomem.txt,interrupts.txt,twrp-dmesg.txt,cpuinfo.txt}
+ */
+
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/phy/phy.h>
+
+/*
+ * MT6757 clock IDs from [S3] mt6757-clk.h (upstream Linux 6.18 does not yet
+ * ship include/dt-bindings/clock/mediatek,mt6757-clk.h). Kept inline here so
+ * this DTSI compiles cleanly against unmodified Linux 6.18 headers.
+ */
+/* TOPCKGEN ([S3] mt6757-clk.h:19-46) */
+#define MT6757_TOP_MUX_MSDC50_0_HCLK		10
+#define MT6757_TOP_MUX_MSDC50_0			11
+#define MT6757_TOP_MUX_MSDC30_1			12
+#define MT6757_TOP_MUX_PMICSPI			17
+#define MT6757_TOP_MUX_SSUSB_TOP_SYS		24
+#define MT6757_TOP_MUX_SSUSB_TOP_XHCI		25
+
+/* INFRACFG_AO ([S3] mt6757-clk.h:133-204) */
+#define MT6757_INFRA_PMIC_AP			2
+#define MT6757_INFRA_I2C0			11
+#define MT6757_INFRA_I2C1			12
+#define MT6757_INFRA_I2C2			13
+#define MT6757_INFRA_I2C3			14
+#define MT6757_INFRA_UART0			21
+#define MT6757_INFRA_UART1			22
+#define MT6757_INFRA_SPI0			30
+#define MT6757_INFRA_MSDC0			31
+#define MT6757_INFRA_MSDC1			33
+#define MT6757_INFRA_AP_DMA			43
+#define MT6757_INFRA_SSUSB_TOP			53
+#define MT6757_INFRA_I2C4			58
+#define MT6757_INFRA_I2C5			62
+#define MT6757_INFRA_I2C5_ARB			63
+#define MT6757_INFRA_I2C5_IMM			64
+#define MT6757_INFRA_I2C1_ARB			65
+#define MT6757_INFRA_I2C1_IMM			66
+#define MT6757_INFRA_I2C2_ARB			67
+#define MT6757_INFRA_I2C2_IMM			68
+#define MT6757_INFRA_CLK_13M			71
+
+/* MFGCFG ([S3] mt6757-clk.h:206) */
+#define MT6757_MFG_BG3D				1
+
+/ {
+	compatible = "mediatek,mt6757";
+	interrupt-parent = <&sysirq>;
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	/*
+	 * PSCI 0.2 over SMC to ARM Trusted Firmware.
+	 * Source: [S1] mt6757.dtsi:77-80, [S2] twrp-dtb.dts:121-124.
+	 */
+	psci {
+		compatible = "arm,psci-0.2";
+		method = "smc";
+	};
+
+	/*
+	 * 8x ARM Cortex-A53 in dual-cluster (4x LITTLE + 4x big) configuration.
+	 * Source: [S1] mt6757.dtsi:89-197, [S2] twrp-dtb.dts:131-285,
+	 * [S6] cpuinfo.txt (implementer 0x41, part 0xd03, Hardware: MT6757CD).
+	 * Stock max frequencies: cluster0 1.638 GHz (0x61a1e580),
+	 * cluster1 2.340 GHz (0x8b799100).
+	 */
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu0: cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			enable-method = "psci";
+			reg = <0x000>;
+		};
+
+		cpu1: cpu@1 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			enable-method = "psci";
+			reg = <0x001>;
+		};
+
+		cpu2: cpu@2 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			enable-method = "psci";
+			reg = <0x002>;
+		};
+
+		cpu3: cpu@3 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			enable-method = "psci";
+			reg = <0x003>;
+		};
+
+		cpu4: cpu@100 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			enable-method = "psci";
+			reg = <0x100>;
+		};
+
+		cpu5: cpu@101 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			enable-method = "psci";
+			reg = <0x101>;
+		};
+
+		cpu6: cpu@102 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			enable-method = "psci";
+			reg = <0x102>;
+		};
+
+		cpu7: cpu@103 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			enable-method = "psci";
+			reg = <0x103>;
+		};
+
+		cpu-map {
+			cluster0 {
+				core0 {
+					cpu = <&cpu0>;
+				};
+
+				core1 {
+					cpu = <&cpu1>;
+				};
+
+				core2 {
+					cpu = <&cpu2>;
+				};
+
+				core3 {
+					cpu = <&cpu3>;
+				};
+			};
+
+			cluster1 {
+				core0 {
+					cpu = <&cpu4>;
+				};
+
+				core1 {
+					cpu = <&cpu5>;
+				};
+
+				core2 {
+					cpu = <&cpu6>;
+				};
+
+				core3 {
+					cpu = <&cpu7>;
+				};
+			};
+		};
+	};
+
+	/*
+	 * Cortex-A53 PMU interrupts (GIC SPIs 8..15 active-low via sysirq).
+	 * Source: [S1] mt6757.dtsi:356-374, [S2] twrp-dtb.dts:431-435.
+	 */
+	pmu {
+		compatible = "arm,cortex-a53-pmu";
+		interrupts = <GIC_SPI 8 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 9 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 10 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 11 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 12 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 13 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 14 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 15 IRQ_TYPE_LEVEL_LOW>;
+		interrupt-affinity = <&cpu0>, <&cpu1>, <&cpu2>, <&cpu3>,
+				     <&cpu4>, <&cpu5>, <&cpu6>, <&cpu7>;
+	};
+
+	/*
+	 * Fixed reference oscillators.
+	 * Source: [S1] mt6757.dtsi:323-341, [S2] twrp-dtb.dts:395-421
+	 * (stock DT wrote 32000 Hz for clk32k; canonical RTC crystal is 32768 Hz).
+	 */
+	clk26m: oscillator-26m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <26000000>;
+		clock-output-names = "clk26m";
+	};
+
+	clk32k: oscillator-32k {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <32768>;
+		clock-output-names = "clk32k";
+	};
+
+	/*
+	 * ARMv8 Generic Timer (GICv3 PPIs 13, 14, 11, 10).
+	 * Source: [S1] mt6757.dtsi:376-383, [S2] twrp-dtb.dts:437-441,
+	 * [S6] twrp-dmesg.txt ("Architected cp15 timer(s) running at 13.00MHz (phys)"),
+	 * [S6] interrupts.txt:11-12 (GICv3 hwirq 29=PPI13, 30=PPI14).
+	 * Note: stock kernel divides 26 MHz -> 13 MHz via CPUXGPT SMC; on live
+	 * Linux 6.18 bring-up verify CNTVCT tick rate vs wall time if CPUXGPT
+	 * is left at /1 (26 MHz).
+	 */
+	timer {
+		compatible = "arm,armv8-timer";
+		interrupt-parent = <&gic>;
+		interrupts = <GIC_PPI 13 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_PPI 14 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_PPI 11 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_PPI 10 IRQ_TYPE_LEVEL_LOW>;
+		clock-frequency = <13000000>;
+	};
+
+	soc {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		compatible = "simple-bus";
+		ranges;
+
+		/*
+		 * ARM GIC-500 (GICv3): Distributor + Redistributor.
+		 * Source: [S1] mt6757.dtsi:307-321, [S2] twrp-dtb.dts:381-393.
+		 * Note: stock appended INTPOL0 (0x10200620) and INTPOL1 (0x10200690)
+		 * to the GIC reg list; mainline separates them into sysirq below.
+		 */
+		gic: interrupt-controller@c000000 {
+			compatible = "arm,gic-v3";
+			#interrupt-cells = <3>;
+			#address-cells = <2>;
+			#size-cells = <2>;
+			interrupt-parent = <&gic>;
+			interrupt-controller;
+			reg = <0 0x0c000000 0 0x40000>,  /* GICD */
+			      <0 0x0c200000 0 0x200000>; /* GICR */
+			interrupts = <GIC_PPI 9 IRQ_TYPE_LEVEL_HIGH>;
+		};
+
+		/*
+		 * Top clock generator (TOPCKGEN).
+		 * Source: [S1] mt6757.dtsi:1316-1320, [S2] twrp-dtb.dts:743-750.
+		 */
+		topckgen: syscon@10000000 {
+			compatible = "mediatek,mt6757-topckgen", "syscon";
+			reg = <0 0x10000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		/*
+		 * Infrastructure AO clock & reset controller (INFRACFG_AO).
+		 * Source: [S1] mt6757.dtsi:1329-1334, [S2] twrp-dtb.dts:757-764.
+		 */
+		infracfg: syscon@10001000 {
+			compatible = "mediatek,mt6757-infracfg", "syscon";
+			reg = <0 0x10001000 0 0x1000>;
+			#clock-cells = <1>;
+			#reset-cells = <1>;
+		};
+
+		/*
+		 * Peripheral configuration syscon (PERICFG).
+		 * Source: [S1] mt6757.dtsi:1390-1393, [S2] twrp-dtb.dts:822-825.
+		 */
+		pericfg: syscon@10003000 {
+			compatible = "mediatek,mt6757-pericfg", "syscon";
+			reg = <0 0x10003000 0 0x1000>;
+		};
+
+		/*
+		 * Pin controller + GPIO + IOCFG0..5 + EINT (pinctrl-paris layout).
+		 * Source: [S1] mt6757.dtsi:1355-1411, 1448-1471;
+		 * [S2] twrp-dtb.dts:782-835, 2060-2090;
+		 * [S4] mt6757-pinfunc.h (GPIO0..GPIO193 = 194 pins).
+		 * EINT GIC IRQ: SPI 155 (0x9b) active-high.
+		 */
+		pio: pinctrl@10005000 {
+			compatible = "mediatek,mt6757-pinctrl";
+			reg = <0 0x10005000 0 0x1000>,  /* gpio (DIR/DOUT/DIN/MODE) */
+			      <0 0x10002000 0 0x200>,   /* iocfg0 */
+			      <0 0x10002200 0 0x200>,   /* iocfg1 */
+			      <0 0x10002400 0 0x200>,   /* iocfg2 */
+			      <0 0x10002600 0 0x200>,   /* iocfg3 */
+			      <0 0x10002800 0 0x200>,   /* iocfg4 */
+			      <0 0x10002a00 0 0x200>,   /* iocfg5 */
+			      <0 0x1000b000 0 0x1000>;  /* eint */
+			reg-names = "gpio", "iocfg0", "iocfg1", "iocfg2",
+				    "iocfg3", "iocfg4", "iocfg5", "eint";
+			gpio-controller;
+			#gpio-cells = <2>;
+			gpio-ranges = <&pio 0 0 194>;
+			interrupt-controller;
+			#address-cells = <0>;
+			#interrupt-cells = <2>;
+			interrupts = <GIC_SPI 155 IRQ_TYPE_LEVEL_HIGH>;
+		};
+
+		/*
+		 * System Power Manager / SCPSYS register block.
+		 * Source: [S1] mt6757.dtsi:1346-1353, 1413-1425;
+		 * [S2] twrp-dtb.dts:774-780, 2038-2042.
+		 */
+		scpsys: syscon@10006000 {
+			compatible = "mediatek,mt6757-scpsys", "syscon";
+			reg = <0 0x10006000 0 0x1000>;
+		};
+
+		/*
+		 * Top Reset Generation Unit / Watchdog (TOPRGU).
+		 * Source: [S1] mt6757.dtsi:1427-1431, [S2] twrp-dtb.dts:2044-2048,
+		 * [S6] interrupts.txt:35 (GICv3 162 = SPI 130 Edge, mt_wdt).
+		 */
+		watchdog: watchdog@10007000 {
+			compatible = "mediatek,mt6757-wdt",
+				     "mediatek,mt6589-wdt";
+			reg = <0 0x10007000 0 0x1000>;
+			interrupts = <GIC_SPI 130 IRQ_TYPE_EDGE_FALLING>;
+			#reset-cells = <1>;
+		};
+
+		/*
+		 * AP General Purpose Timer (APXGPT).
+		 * Source: [S1] mt6757.dtsi:1433-1440, [S2] twrp-dtb.dts:2050-2055,
+		 * [S6] interrupts.txt:13 (GICv3 186 = SPI 154 Level, mt-gpt).
+		 */
+		apxgpt: timer@10008000 {
+			compatible = "mediatek,mt6757-timer",
+				     "mediatek,mt6577-timer";
+			reg = <0 0x10008000 0 0x1000>;
+			interrupts = <GIC_SPI 154 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_CLK_13M>,
+				 <&clk32k>;
+		};
+
+		/*
+		 * APMIXEDSYS PLL controller.
+		 * Source: [S1] mt6757.dtsi:1473-1477, [S2] twrp-dtb.dts:2104-2110.
+		 */
+		apmixedsys: syscon@1000c000 {
+			compatible = "mediatek,mt6757-apmixedsys", "syscon";
+			reg = <0 0x1000c000 0 0xf00>;
+			#clock-cells = <1>;
+		};
+
+		/*
+		 * PMIC Wrapper (PWRAP) SPI bridge to external PMIC (MT6355 on PRO 7).
+		 * Source: [S1] mt6757.dtsi:1484-1496, [S2] twrp-dtb.dts:2117-2135,
+		 * [S6] interrupts.txt:20 (GICv3 195 = SPI 163 Level, pmic_wrap).
+		 * Note: stock mt6757.dtsi carries both mt6351 and mt6355 child stubs;
+		 * board DTS attaches the populated PMIC (MT6355 on pro7s).
+		 */
+		pwrap: pwrap@1000d000 {
+			compatible = "mediatek,mt6757-pwrap";
+			reg = <0 0x1000d000 0 0x1000>;
+			reg-names = "pwrap";
+			interrupts = <GIC_SPI 163 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&topckgen MT6757_TOP_MUX_PMICSPI>,
+				 <&infracfg MT6757_INFRA_PMIC_AP>;
+			clock-names = "spi", "wrap";
+			status = "disabled";
+		};
+
+		/*
+		 * Matrix Keypad Controller (Volume Up/Down).
+		 * Source: [S1] mt6757.dtsi:1503-1511, [S2] twrp-dtb.dts:2142-2164,
+		 * [S6] interrupts.txt:22 (GICv3 196 = SPI 164 Edge, mtk-kpd).
+		 */
+		keypad: keyboard@10010000 {
+			compatible = "mediatek,mt6757-keypad",
+				     "mediatek,mt6779-keypad";
+			reg = <0 0x10010000 0 0x1000>;
+			interrupts = <GIC_SPI 164 IRQ_TYPE_EDGE_FALLING>;
+			clocks = <&clk32k>;
+			clock-names = "kpd";
+			status = "disabled";
+		};
+
+		/*
+		 * System IRQ polarity inverter (INTPOL0 + INTPOL1 inside MCUCFG).
+		 * Source: [S1] mt6757.dtsi:315-320 (reg_len_pol0 = <8> -> 8*4 = 0x20 B
+		 * at 0x10200620; INTPOL1 at 0x10200690 -> 0x10 B matching mt6797.dtsi:228),
+		 * [S2] twrp-dtb.dts:388-390.
+		 */
+		sysirq: interrupt-controller@10200620 {
+			compatible = "mediatek,mt6757-sysirq",
+				     "mediatek,mt6577-sysirq";
+			interrupt-controller;
+			#address-cells = <0>;
+			#interrupt-cells = <3>;
+			interrupt-parent = <&gic>;
+			reg = <0 0x10200620 0 0x20>,
+			      <0 0x10200690 0 0x10>;
+		};
+
+		/*
+		 * CPUXGPT system counter control block (CTL @ +0x670, INDEX @ +0x674).
+		 * Source: [S1] mt6757.dtsi:343-354,
+		 * los20/kernel/meizu/pro7s/drivers/clocksource/mtk_cpuxgpt_mt6757.c:38-43.
+		 */
+		systimer: timer@10200670 {
+			compatible = "mediatek,mt6757-systimer";
+			reg = <0 0x10200670 0 0x10>;
+			interrupts = <GIC_SPI 64 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&clk26m>;
+		};
+
+		/*
+		 * UART0 & UART1 (MT6577-compatible 16550-like UART).
+		 * Source: [S1] mt6757.dtsi:2091-2127, [S2] twrp-dtb.dts:2677-2700,
+		 * [S6] interrupts.txt:14 (GICv3 123 = SPI 91 Level, mtk-uart).
+		 */
+		uart0: serial@11002000 {
+			compatible = "mediatek,mt6757-uart",
+				     "mediatek,mt6577-uart";
+			reg = <0 0x11002000 0 0x400>;
+			interrupts = <GIC_SPI 91 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&clk26m>, <&infracfg MT6757_INFRA_UART0>;
+			clock-names = "baud", "bus";
+			status = "disabled";
+		};
+
+		uart1: serial@11003000 {
+			compatible = "mediatek,mt6757-uart",
+				     "mediatek,mt6577-uart";
+			reg = <0 0x11003000 0 0x400>;
+			interrupts = <GIC_SPI 92 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&clk26m>, <&infracfg MT6757_INFRA_UART1>;
+			clock-names = "baud", "bus";
+			status = "disabled";
+		};
+
+		/*
+		 * I2C0..I2C8 controllers (MT8173-class V1 register layout:
+		 * OFFSET_TIMING=0x20, EXT_CONF=0x28, TRANSFER_LEN_AUX=0x6c,
+		 * DMA TX_MEM_ADDR2=0x54 — verified in los20/drivers/i2c/busses/i2c-mtk.h).
+		 *
+		 * IMPORTANT HARDWARE FACT (verified in [S2] twrp-dtb.dts:2815-2874 and
+		 * [S6] iomem.txt + interrupts.txt):
+		 *   Stock DTS swapped the node unit-addresses of i2c3 and i2c5 relative
+		 *   to their reg properties:
+		 *     - Logical bus 5 (APPM, RT5081/MT6370): reg=0x1100f000, DMA=0x11000280, SPI 87
+		 *     - Logical bus 3 (BQ27532, TWL80125):   reg=0x11011000, DMA=0x11000300, SPI 88
+		 *   Below, node unit-addresses strictly match their real MMIO reg bases
+		 *   per mainline DTC rules while labels preserve logical bus numbers.
+		 */
+
+		/* I2C0 (logical bus 0): [S1]:2147-2156, [S2]:2708-2749, [S6] GICv3 116 = SPI 84 */
+		i2c0: i2c@11007000 {
+			compatible = "mediatek,mt6757-i2c",
+				     "mediatek,mt8173-i2c";
+			reg = <0 0x11007000 0 0x1000>,
+			      <0 0x11000100 0 0x80>;
+			interrupts = <GIC_SPI 84 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_I2C0>,
+				 <&infracfg MT6757_INFRA_AP_DMA>;
+			clock-names = "main", "dma";
+			clock-div = <5>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/* I2C6 (logical bus 6, buffer mode): [S1]:2158-2169, [S2]:2751-2764, [S6] GICv3 117 = SPI 85 */
+		i2c6: i2c@11008000 {
+			compatible = "mediatek,mt6757-i2c",
+				     "mediatek,mt8173-i2c";
+			reg = <0 0x11008000 0 0x1000>,
+			      <0 0x11000180 0 0x80>;
+			interrupts = <GIC_SPI 85 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_I2C1>,
+				 <&infracfg MT6757_INFRA_AP_DMA>,
+				 <&infracfg MT6757_INFRA_I2C1_ARB>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <5>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/* I2C7 (logical bus 7, buffer mode): [S1]:2171-2182, [S2]:2766-2779, [S6] GICv3 118 = SPI 86 */
+		i2c7: i2c@11009000 {
+			compatible = "mediatek,mt6757-i2c",
+				     "mediatek,mt8173-i2c";
+			reg = <0 0x11009000 0 0x1000>,
+			      <0 0x11000200 0 0x80>;
+			interrupts = <GIC_SPI 86 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_I2C2>,
+				 <&infracfg MT6757_INFRA_AP_DMA>,
+				 <&infracfg MT6757_INFRA_I2C2_ARB>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <5>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/*
+		 * SPI0 controller (Goodix fingerprint on PRO 7).
+		 * Source: [S1] mt6757.dtsi:2184-2194, [S2] twrp-dtb.dts:2781-2800,
+		 * [S6] interrupts.txt:77 (GICv3 150 = SPI 118 Level, 1100a000.spi).
+		 */
+		spi0: spi@1100a000 {
+			compatible = "mediatek,mt6757-spi",
+				     "mediatek,mt6797-spi";
+			reg = <0 0x1100a000 0 0x1000>;
+			interrupts = <GIC_SPI 118 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_SPI0>;
+			clock-names = "main";
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/* I2C5 (logical bus 5, APPM): [S1]:2256-2266, [S2]:2849-2893, [S6] GICv3 119 = SPI 87 */
+		i2c5: i2c@1100f000 {
+			compatible = "mediatek,mt6757-i2c",
+				     "mediatek,mt8173-i2c";
+			reg = <0 0x1100f000 0 0x1000>,
+			      <0 0x11000280 0 0x80>;
+			interrupts = <GIC_SPI 87 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_I2C3>,
+				 <&infracfg MT6757_INFRA_AP_DMA>;
+			clock-names = "main", "dma";
+			clock-div = <5>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/* I2C3 (logical bus 3): [S1]:2233-2242, [S2]:2821-2839, [S6] GICv3 120 = SPI 88 */
+		i2c3: i2c@11011000 {
+			compatible = "mediatek,mt6757-i2c",
+				     "mediatek,mt8173-i2c";
+			reg = <0 0x11011000 0 0x1000>,
+			      <0 0x11000300 0 0x80>;
+			interrupts = <GIC_SPI 88 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_I2C4>,
+				 <&infracfg MT6757_INFRA_AP_DMA>;
+			clock-names = "main", "dma";
+			clock-div = <5>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/* I2C1 (logical bus 1, IMM): [S1]:2292-2302, [S2]:2913-2995, [S6] GICv3 302 = SPI 270 */
+		i2c1: i2c@11014000 {
+			compatible = "mediatek,mt6757-i2c",
+				     "mediatek,mt8173-i2c";
+			reg = <0 0x11014000 0 0x1000>,
+			      <0 0x11000380 0 0x80>;
+			interrupts = <GIC_SPI 270 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_I2C1_IMM>,
+				 <&infracfg MT6757_INFRA_AP_DMA>,
+				 <&infracfg MT6757_INFRA_I2C1_ARB>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <5>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/* I2C2 (logical bus 2, IMM): [S1]:2304-2315, [S2]:2997-3086, [S6] GICv3 303 = SPI 271 */
+		i2c2: i2c@11015000 {
+			compatible = "mediatek,mt6757-i2c",
+				     "mediatek,mt8173-i2c";
+			reg = <0 0x11015000 0 0x1000>,
+			      <0 0x11000400 0 0x80>;
+			interrupts = <GIC_SPI 271 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_I2C2_IMM>,
+				 <&infracfg MT6757_INFRA_AP_DMA>,
+				 <&infracfg MT6757_INFRA_I2C2_ARB>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <5>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/* I2C8 (logical bus 8, buffer mode): [S1]:2317-2328, [S2]:3088-3101, [S6] GICv3 301 = SPI 269 */
+		i2c8: i2c@11016000 {
+			compatible = "mediatek,mt6757-i2c",
+				     "mediatek,mt8173-i2c";
+			reg = <0 0x11016000 0 0x1000>,
+			      <0 0x11000480 0 0x80>;
+			interrupts = <GIC_SPI 269 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_I2C5>,
+				 <&infracfg MT6757_INFRA_AP_DMA>,
+				 <&infracfg MT6757_INFRA_I2C5_ARB>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <5>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/* I2C4 (logical bus 4, IMM): [S1]:2330-2340, [S2]:3103-3193, [S6] GICv3 304 = SPI 272 */
+		i2c4: i2c@11017000 {
+			compatible = "mediatek,mt6757-i2c",
+				     "mediatek,mt8173-i2c";
+			reg = <0 0x11017000 0 0x1000>,
+			      <0 0x11000500 0 0x80>;
+			interrupts = <GIC_SPI 272 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_I2C5_IMM>,
+				 <&infracfg MT6757_INFRA_AP_DMA>,
+				 <&infracfg MT6757_INFRA_I2C5_ARB>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <5>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+		};
+
+		/*
+		 * MSDC0 (eMMC 5.1, 8-bit HS400) & MSDC1 (SD/SDIO).
+		 * Source: [S1] mt6757.dtsi:37-51, [S2] twrp-dtb.dts:28-76,
+		 * [S6] interrupts.txt:37 (GICv3 111 = SPI 79 Level, mtk-msdc).
+		 */
+		mmc0: mmc@11230000 {
+			compatible = "mediatek,mt6757-mmc",
+				     "mediatek,mt6795-mmc";
+			reg = <0 0x11230000 0 0x1000>;
+			interrupts = <GIC_SPI 79 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_MSDC0>,
+				 <&topckgen MT6757_TOP_MUX_MSDC50_0_HCLK>,
+				 <&topckgen MT6757_TOP_MUX_MSDC50_0>;
+			clock-names = "source", "hclk", "source_cg";
+			status = "disabled";
+		};
+
+		mmc1: mmc@11240000 {
+			compatible = "mediatek,mt6757-mmc",
+				     "mediatek,mt6795-mmc";
+			reg = <0 0x11240000 0 0x1000>;
+			interrupts = <GIC_SPI 80 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg MT6757_INFRA_MSDC1>,
+				 <&topckgen MT6757_TOP_MUX_MSDC30_1>;
+			clock-names = "source", "hclk";
+			status = "disabled";
+		};
+
+		/*
+		 * SSUSB DRD controller (MTU3 + xHCI).
+		 * Source: [S1] mt6757.dtsi:2450-2465, [S2] twrp-dtb.dts:3294-3313, 4005-4009,
+		 * [S5] mu3d_hal_hw.h:126-148 (SSUSB_DEV_BASE = u3_base + 0x1000,
+		 * IPPC = u3_sif_base + 0x700), [S6] iomem.txt (11270000/11280000/11290000),
+		 * [S6] interrupts.txt:95 (GICv3 104 = SPI 72 Level, musb-hdrc / U3D device).
+		 *
+		 * Note: stock mt6757.dtsi also lists legacy usb0@11200000 (MUSB),
+		 * which is unpopulated/unused on PRO 7 (CONFIG_USB_MU3D_DRV=y).
+		 */
+		ssusb: usb@11271000 {
+			compatible = "mediatek,mt6757-mtu3",
+				     "mediatek,mtu3";
+			reg = <0 0x11271000 0 0x2e00>,
+			      <0 0x11280700 0 0x0100>;
+			reg-names = "mac", "ippc";
+			interrupts = <GIC_SPI 72 IRQ_TYPE_LEVEL_LOW>;
+			phys = <&u2port0 PHY_TYPE_USB2>;
+			clocks = <&infracfg MT6757_INFRA_SSUSB_TOP>,
+				 <&topckgen MT6757_TOP_MUX_SSUSB_TOP_SYS>;
+			clock-names = "sys_ck", "ref_ck";
+			#address-cells = <2>;
+			#size-cells = <2>;
+			ranges;
+			status = "disabled";
+
+			usb_host: usb@11270000 {
+				compatible = "mediatek,mt6757-xhci",
+					     "mediatek,mtk-xhci";
+				reg = <0 0x11270000 0 0x1000>;
+				reg-names = "mac";
+				interrupts = <GIC_SPI 123 IRQ_TYPE_LEVEL_LOW>;
+				clocks = <&infracfg MT6757_INFRA_SSUSB_TOP>,
+					 <&topckgen MT6757_TOP_MUX_SSUSB_TOP_XHCI>;
+				clock-names = "sys_ck", "xhci_ck";
+				status = "disabled";
+			};
+		};
+
+		/*
+		 * SSUSB T-PHY V1 (ssusb_sif2 @ 0x11290000).
+		 * Source: [S2] twrp-dtb.dts:3297, 4005-4009; [S5] mu3d_hal_hw.h:142-148
+		 * (SPLLC @ +0x000, U2PHY_COM @ +0x800, U3PHYD @ +0x900).
+		 */
+		u3phy: t-phy@11290000 {
+			compatible = "mediatek,mt6757-tphy",
+				     "mediatek,mt8173-u3phy";
+			reg = <0 0x11290000 0 0x700>;
+			#address-cells = <2>;
+			#size-cells = <2>;
+			ranges;
+			status = "disabled";
+
+			u2port0: usb-phy@11290800 {
+				reg = <0 0x11290800 0 0x100>;
+				clocks = <&infracfg MT6757_INFRA_SSUSB_TOP>;
+				clock-names = "ref";
+				#phy-cells = <1>;
+			};
+		};
+
+		/*
+		 * MFGCFG & Mali-T880MP2 GPU (Panfrost candidate).
+		 * Source: [S1] mt6757.dtsi:2467-2523, [S2] twrp-dtb.dts:3315-3350,
+		 * [S6] twrp-dmesg.txt ("GPU identified as 0x0880 r1p0"),
+		 * [S6] interrupts.txt:97-99 (GICv3 279/278/277 = SPI 247/246/245).
+		 */
+		mfgcfg: syscon@13000000 {
+			compatible = "mediatek,mt6757-mfgcfg", "syscon";
+			reg = <0 0x13000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		gpu: gpu@13040000 {
+			compatible = "mediatek,mt6757-mali",
+				     "arm,mali-t880",
+				     "arm,mali-midgard";
+			reg = <0 0x13040000 0 0x4000>;
+			interrupts = <GIC_SPI 247 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 246 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 245 IRQ_TYPE_LEVEL_LOW>;
+			interrupt-names = "job", "mmu", "gpu";
+			clocks = <&mfgcfg MT6757_MFG_BG3D>;
+			status = "disabled";
+		};
+
+		/*
+		 * MMSYS & dual MIPI DSI hosts (DSI0 = main FHD AMOLED, DSI1 = rear AMOLED).
+		 * Source: [S1] mt6757.dtsi:2525-2532, [S2] twrp-dtb.dts:3352-3361, 3590-3601,
+		 * [S6] interrupts.txt:121-122 (GICv3 242/243 = SPI 210/211).
+		 */
+		mmsys: syscon@14000000 {
+			compatible = "mediatek,mt6757-mmsys", "syscon";
+			reg = <0 0x14000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		dsi0: dsi@14022000 {
+			compatible = "mediatek,mt6757-dsi";
+			reg = <0 0x14022000 0 0x1000>;
+			interrupts = <GIC_SPI 210 IRQ_TYPE_LEVEL_LOW>;
+			status = "disabled";
+		};
+
+		dsi1: dsi@14023000 {
+			compatible = "mediatek,mt6757-dsi";
+			reg = <0 0x14023000 0 0x1000>;
+			interrupts = <GIC_SPI 211 IRQ_TYPE_LEVEL_LOW>;
+			status = "disabled";
+		};
+	};
+};

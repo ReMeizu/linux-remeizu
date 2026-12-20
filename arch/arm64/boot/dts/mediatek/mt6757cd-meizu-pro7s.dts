@@ -1,0 +1,772 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Board Device Tree for Meizu PRO 7 Standard (pro7s / M1792L)
+ * SoC: MediaTek MT6757CD (Helio P25, 4x Cortex-A53 LITTLE + 4x Cortex-A53 big)
+ * RAM: 4 GiB LPDDR4X (2 ranks, 0x40000000..0x13fffffff)
+ * Storage: 64 GiB eMMC 5.1 (MSDC0, 8-bit HS400)
+ * PMIC: MediaTek MT6355 (via PWRAP) + Richtek RT5081 / MT6370 Sub-PMIC (via I2C5)
+ *
+ * Primary hardware sources (zero guessing):
+ *   [S1] los20/kernel/meizu/pro7s/arch/arm64/boot/dts/mediatek/pro7s.dts
+ *   [S2] pro7s-stock-dump-20261130/twrp-dtb.dts (identical to stock-boot-dtb.dts,
+ *        DTB SHA-256: 024c5768e3d07305d6adbd4a19c5dfb14fbbca71634c6e4913824acb99061c38)
+ *   [S3] captures/pro7s-stock-20261130/{iomem.txt,interrupts.txt,twrp-dmesg.txt}
+ *   [S4] los20/kernel/meizu/pro7s/include/dt-bindings/pinctrl/mt6757-pinfunc.h
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/pinctrl/mt65xx.h>
+#include "mt6757.dtsi"
+
+/ {
+	model = "Meizu PRO 7 Standard (M1792L)";
+	chassis-type = "handset";
+	compatible = "meizu,pro7s", "mediatek,mt6757";
+
+	aliases {
+		serial0 = &uart0;
+		mmc0 = &mmc0;
+		i2c0 = &i2c0;
+		i2c1 = &i2c1;
+		i2c2 = &i2c2;
+		i2c3 = &i2c3;
+		i2c4 = &i2c4;
+		i2c5 = &i2c5;
+	};
+
+	/*
+	 * 4 GiB LPDDR4X (2 ranks, ddr_type=3).
+	 * Source: [S3] twrp-dmesg.txt ("phone_dram_sz: 0x100000000, dram rank number = 2"),
+	 * [S3] iomem.txt (0x40000000..0x13fffffff).
+	 * LK fixes up /memory at boot from the preloader DRAM map.
+	 */
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0x0 0x40000000 0x1 0x00000000>;
+	};
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		stdout-path = "serial0:921600n8";
+		/*
+		 * Mainline 8250_mtk registers UART0 as ttyS0 (stock 4.4 used ttyMT0).
+		 * LK overrides bootargs with boot.img cmdline + dynamic atag,videolfb.
+		 */
+		bootargs = "console=ttyS0,921600n1 androidboot.hardware=mt6757";
+
+		/*
+		 * LK handoff simple-framebuffer for main 1080x1920 Samsung AMOLED
+		 * (d53g_fhd_dsi_cmd_sec).
+		 *
+		 * Observed live PRO 7 LK VRAM reservation ([S3] twrp-dmesg.txt):
+		 *   mblock-4-platform_init: 0xbe3a0000 - 0xbff7ffff (0x1be0000 = 29229056 B)
+		 *   cmdline: lcm=1-d53g_fhd_dsi_cmd_sec fps=5965 vram=29229056
+		 *   MTK_FB_ALIGNMENT=32 (disp_drv_platform.h:40) -> stride 1088*4 = 4352 B,
+		 *   visible single frame = 4352 * 1920 = 0x7f8000 B.
+		 *   (Note: stock build-time DTB stub had placeholder 0x5e605000 / 0x17bb000.)
+		 *
+		 * Kept DISABLED here because LK allocates mblock-4 dynamically below
+		 * log_store/TEE and the exact live FB base must be confirmed from
+		 * /chosen/atag,videolfb (or enabled by a dynamic LK simpledrm hook)
+		 * before activating scanout on Linux 6.18.
+		 */
+		framebuffer0: framebuffer@be3a0000 {
+			compatible = "simple-framebuffer";
+			reg = <0x0 0xbe3a0000 0x0 0x007f8000>;
+			memory-region = <&fb_reserved>;
+			width = <1080>;
+			height = <1920>;
+			stride = <4352>;
+			format = "a8r8g8b8";
+			status = "disabled";
+		};
+	};
+
+	/*
+	 * Reserved DRAM windows matching [S2] twrp-dtb.dts:336-378 and live [S3] iomem.txt.
+	 */
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/*
+		 * pstore/ramoops window (0x44410000..0x444effff, 0xe0000 B), ending
+		 * immediately below LK minirdump (0x444f0000..0x444fffff).
+		 * Source: [S2] twrp-dtb.dts:351-359, [S3] twrp-dmesg.txt.
+		 */
+		ramoops@44410000 {
+			compatible = "ramoops";
+			reg = <0x0 0x44410000 0x0 0xe0000>;
+			console-size = <0x40000>;
+			record-size = <0x10000>;
+			pmsg-size = <0x10000>;
+		};
+
+		/*
+		 * ARM Trusted Firmware (0x44600000/0x10000) + ATF ramdump (0x44610000/0x30000).
+		 * Source: [S2] twrp-dtb.dts:341-349, [S3] iomem.txt gap 44600000..4463ffff.
+		 */
+		atf-reserved@44600000 {
+			no-map;
+			reg = <0x0 0x44600000 0x0 0x40000>;
+		};
+
+		/* CONNSYS Wi-Fi/BT/GNSS shared DRAM: [S2] twrp-dtb.dts:361-369 */
+		consys-reserved {
+			no-map;
+			size = <0x0 0x200000>;
+			alignment = <0x0 0x200000>;
+			alloc-ranges = <0x0 0x40000000 0x0 0x80000000>;
+		};
+
+		/* SPM PCM firmware DRAM: [S2] twrp-dtb.dts:371-377 */
+		spm-reserved {
+			no-map;
+			size = <0x0 0x38000>;
+			alignment = <0x0 0x10000>;
+			alloc-ranges = <0x0 0x40000000 0x0 0x80000000>;
+		};
+
+		/*
+		 * Observed live LK VRAM reservation (mblock-4-platform_init).
+		 * Disabled alongside framebuffer0 until confirmed from live atag,videolfb.
+		 */
+		fb_reserved: framebuffer@be3a0000 {
+			no-map;
+			reg = <0x0 0xbe3a0000 0x0 0x01be0000>;
+			status = "disabled";
+		};
+	};
+
+	/*
+	 * Board-level fixed regulators for Cirrus Logic CS43130 Hi-Fi DAC.
+	 * Source: [S1] pro7s.dts:1187-1210, [S2] twrp-dtb.dts:5110-5139.
+	 */
+	va_1v8: regulator-va-1v8 {
+		compatible = "regulator-fixed";
+		regulator-name = "va_1v8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&pio 16 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	vcp_1v8: regulator-vcp-1v8 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcp_1v8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&pio 16 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	vbuck_boost: regulator-vbuck-boost {
+		compatible = "regulator-fixed";
+		regulator-name = "vbuck_boost";
+		regulator-always-on;
+		regulator-boot-on;
+	};
+};
+
+/*
+ * Pinmux groups verified against [S4] mt6757-pinfunc.h and [S2] twrp-dtb.dts.
+ */
+&pio {
+	/* UART0: GPIO105=URXD0 (mode 1), GPIO106=UTXD0 (mode 1). [S2]:1417-1435 */
+	uart0_pins: uart0-pins {
+		pins-rx {
+			pinmux = <(MTK_PIN_NO(105) | 1)>;
+			input-enable;
+			bias-pull-up;
+		};
+
+		pins-tx {
+			pinmux = <(MTK_PIN_NO(106) | 1)>;
+		};
+	};
+
+	/*
+	 * MSDC0 (eMMC): GPIO178..189 mode 1 ([S4] mt6757-pinfunc.h).
+	 * 178=DAT0, 179=CLK, 180=CMD, 181=DAT1, 182=DAT5, 183=DAT6,
+	 * 184=DAT4, 185=RSTB, 186=DAT2, 187=DAT3, 188=DAT7, 189=DSL.
+	 */
+	mmc0_pins_default: mmc0-default-pins {
+		pins-cmd-dat {
+			pinmux = <(MTK_PIN_NO(178) | 1)>,
+				 <(MTK_PIN_NO(180) | 1)>,
+				 <(MTK_PIN_NO(181) | 1)>,
+				 <(MTK_PIN_NO(182) | 1)>,
+				 <(MTK_PIN_NO(183) | 1)>,
+				 <(MTK_PIN_NO(184) | 1)>,
+				 <(MTK_PIN_NO(186) | 1)>,
+				 <(MTK_PIN_NO(187) | 1)>,
+				 <(MTK_PIN_NO(188) | 1)>;
+			input-enable;
+			bias-pull-up;
+		};
+
+		pins-clk {
+			pinmux = <(MTK_PIN_NO(179) | 1)>;
+			bias-pull-down;
+		};
+
+		pins-rst {
+			pinmux = <(MTK_PIN_NO(185) | 1)>;
+			bias-pull-up;
+		};
+	};
+
+	mmc0_pins_uhs: mmc0-uhs-pins {
+		pins-cmd-dat {
+			pinmux = <(MTK_PIN_NO(178) | 1)>,
+				 <(MTK_PIN_NO(180) | 1)>,
+				 <(MTK_PIN_NO(181) | 1)>,
+				 <(MTK_PIN_NO(182) | 1)>,
+				 <(MTK_PIN_NO(183) | 1)>,
+				 <(MTK_PIN_NO(184) | 1)>,
+				 <(MTK_PIN_NO(186) | 1)>,
+				 <(MTK_PIN_NO(187) | 1)>,
+				 <(MTK_PIN_NO(188) | 1)>;
+			input-enable;
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		pins-clk {
+			pinmux = <(MTK_PIN_NO(179) | 1)>;
+			drive-strength = <8>;
+			bias-pull-down;
+		};
+
+		pins-ds {
+			pinmux = <(MTK_PIN_NO(189) | 1)>;
+			bias-pull-down;
+		};
+
+		pins-rst {
+			pinmux = <(MTK_PIN_NO(185) | 1)>;
+			bias-pull-up;
+		};
+	};
+
+	/* I2C0: GPIO92=SDA0, GPIO93=SCL0 (mode 1) */
+	i2c0_pins: i2c0-pins {
+		pins-bus {
+			pinmux = <(MTK_PIN_NO(92) | 1)>,
+				 <(MTK_PIN_NO(93) | 1)>;
+			bias-pull-up;
+		};
+	};
+
+	/* I2C1: GPIO91=SDA1, GPIO94=SCL1 (mode 1) */
+	i2c1_pins: i2c1-pins {
+		pins-bus {
+			pinmux = <(MTK_PIN_NO(91) | 1)>,
+				 <(MTK_PIN_NO(94) | 1)>;
+			bias-pull-up;
+		};
+	};
+
+	/* I2C2: GPIO112=SCL2, GPIO113=SDA2 (mode 1) */
+	i2c2_pins: i2c2-pins {
+		pins-bus {
+			pinmux = <(MTK_PIN_NO(112) | 1)>,
+				 <(MTK_PIN_NO(113) | 1)>;
+			bias-pull-up;
+		};
+	};
+
+	/* I2C3: GPIO49=SCL3, GPIO50=SDA3 (mode 1) */
+	i2c3_pins: i2c3-pins {
+		pins-bus {
+			pinmux = <(MTK_PIN_NO(49) | 1)>,
+				 <(MTK_PIN_NO(50) | 1)>;
+			bias-pull-up;
+		};
+	};
+
+	/* I2C4: GPIO192=SCL4, GPIO193=SDA4 (mode 1) */
+	i2c4_pins: i2c4-pins {
+		pins-bus {
+			pinmux = <(MTK_PIN_NO(192) | 1)>,
+				 <(MTK_PIN_NO(193) | 1)>;
+			bias-pull-up;
+		};
+	};
+
+	/* I2C5 (APPM): GPIO47=SCL_APPM, GPIO48=SDA_APPM (mode 1) */
+	i2c5_pins: i2c5-pins {
+		pins-bus {
+			pinmux = <(MTK_PIN_NO(47) | 1)>,
+				 <(MTK_PIN_NO(48) | 1)>;
+			bias-pull-up;
+		};
+	};
+};
+
+/*
+ * PWRAP + MediaTek MT6355 Primary PMIC.
+ *
+ * HARDWARE FACT (verified across 4 independent primary sources):
+ *   Meizu PRO 7 Standard (MT6757CD) populates MT6355 — NOT MT6351!
+ *   Sources:
+ *     - [S2] twrp-dtb.dts:2127-2134 (mt6355 enabled with EINT; mt6351 empty stub)
+ *     - [S2] twrp-dtb.dts:4424-4830 (buck_vproc11/12, buck_vdram1/2, ldo_vcamd1/2,
+ *       ldo_vcama1/2, ldo_vufs18, ldo_vgp2 — MT6355 rail set)
+ *     - los20/arch/arm64/configs/pro7s_defconfig: CONFIG_MTK_PMIC_CHIP_MT6355=y
+ *     - [S3] twrp-dmesg.txt ("MT6355_TOP_RST_STATUS", "mt6355_auxadc_init")
+ *
+ * PMIC nIRQ: stock uses GPIO152 mode 1 (PWRAP_SPI0_MI) which builtin_mapping
+ * ([S2]:2075) routes to EINT 150 active-high ([S1] pro7s.dts:1372-1384).
+ * Note: upstream Linux 6.18 ships MT6351/MT6357/MT6358/MT6359 support;
+ * MT6355 slave DEW/regulator support must be added for full mainline PMIC bring-up.
+ */
+&pwrap {
+	status = "okay";
+
+	pmic: pmic {
+		compatible = "mediatek,mt6355";
+		interrupt-parent = <&pio>;
+		interrupts = <150 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-controller;
+		#address-cells = <0>;
+		#interrupt-cells = <2>;
+
+		keys {
+			compatible = "mediatek,mt6355-keys";
+
+			/* Power button ([S2]:2148 kpd-sw-pwrkey = 0x74 = KEY_POWER) */
+			power {
+				linux,keycodes = <KEY_POWER>;
+				wakeup-source;
+			};
+
+			/*
+			 * mBack physical press ([S2]:2150 kpd-sw-rstkey = 0x66 = KEY_HOME).
+			 * Note: capacitive mBack tap (KEY_BACK=158) is delivered by the
+			 * Goodix fingerprint IC on SPI0; click feedback uses DRV2604 on I2C0.
+			 */
+			home {
+				linux,keycodes = <KEY_HOME>;
+			};
+		};
+
+		rtc {
+			compatible = "mediatek,mt6355-rtc";
+		};
+
+		regulators {
+			compatible = "mediatek,mt6355-regulator";
+
+			/* eMMC VCC (3.0 V): [S2]:4706-4713 */
+			mt6355_vemc: ldo-vemc {
+				regulator-name = "vemc";
+				regulator-min-microvolt = <2900000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-always-on;
+			};
+
+			/* SoC / eMMC I/O 1.8 V: [S2]:4739-4745 */
+			mt6355_vio18: ldo-vio18 {
+				regulator-name = "vio18";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-always-on;
+			};
+
+			/* USB PHY 3.3 V (stock DTB lists 3.0 V nominal): [S2]:4535-4541 */
+			mt6355_vusb33: ldo-vusb33 {
+				regulator-name = "vusb33";
+				regulator-min-microvolt = <3000000>;
+				regulator-max-microvolt = <3000000>;
+				regulator-always-on;
+			};
+
+			/* Main touch AVDD: [S2]:4732-4737 */
+			mt6355_vgp2: ldo-vgp2 {
+				regulator-name = "vgp2";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <3300000>;
+			};
+
+			/* Rear sub-touch VDD: [S2]:4674-4679 */
+			mt6355_vmch: ldo-vmch {
+				regulator-name = "vmch";
+				regulator-min-microvolt = <2900000>;
+				regulator-max-microvolt = <3300000>;
+			};
+
+			/* Camera analog/digital/IO rails: [S2]:4511-4800 */
+			mt6355_vcama1: ldo-vcama1 {
+				regulator-name = "vcama1";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3000000>;
+			};
+
+			mt6355_vcama2: ldo-vcama2 {
+				regulator-name = "vcama2";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3000000>;
+			};
+
+			mt6355_vcamd1: ldo-vcamd1 {
+				regulator-name = "vcamd1";
+				regulator-min-microvolt = <900000>;
+				regulator-max-microvolt = <1200000>;
+			};
+
+			mt6355_vcamd2: ldo-vcamd2 {
+				regulator-name = "vcamd2";
+				regulator-min-microvolt = <900000>;
+				regulator-max-microvolt = <1800000>;
+			};
+
+			mt6355_vcamio: ldo-vcamio {
+				regulator-name = "vcamio";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+			};
+		};
+	};
+};
+
+/* Early serial console on UART0 (921600 8N1) */
+&uart0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart0_pins>;
+	status = "okay";
+};
+
+/* eMMC 5.1 (8-bit HS400, non-removable): [S1]:717-735, [S2]:28-50 */
+&mmc0 {
+	pinctrl-names = "default", "state_uhs";
+	pinctrl-0 = <&mmc0_pins_default>;
+	pinctrl-1 = <&mmc0_pins_uhs>;
+	bus-width = <8>;
+	max-frequency = <200000000>;
+	cap-mmc-highspeed;
+	mmc-ddr-1_8v;
+	mmc-hs200-1_8v;
+	mmc-hs400-1_8v;
+	cap-mmc-hw-reset;
+	non-removable;
+	hs400-ds-delay = <0x12814>;
+	vmmc-supply = <&mt6355_vemc>;
+	vqmmc-supply = <&mt6355_vio18>;
+	status = "okay";
+};
+
+/*
+ * USB-C peripheral bring-up via SSUSB MTU3 + T-PHY V1.
+ * Locked to peripheral + high-speed until RT5081/MT6370 TCPC usb-role-switch
+ * is wired, avoiding OTG host lockout of ADB/UDC on early bring-up.
+ * Source: [S2]:3294-3313, 4005-4009; [S3] iomem.txt & interrupts.txt:95.
+ */
+&u3phy {
+	status = "okay";
+};
+
+&ssusb {
+	vusb33-supply = <&mt6355_vusb33>;
+	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
+	status = "okay";
+};
+
+/*
+ * Hardware Volume keys on KPD matrix ([S2]:2153 kpd-hw-init-map = <0x72 0x73 ...>).
+ * 0x72 = KEY_VOLUMEDOWN (factory key), 0x73 = KEY_VOLUMEUP (recovery key).
+ * Power (0x74) and mBack physical press (0x66 = KEY_HOME) come from MT6355 PMIC.
+ */
+&keypad {
+	keypad,num-rows = <1>;
+	keypad,num-columns = <2>;
+	linux,keymap = <MATRIX_KEY(0, 0, KEY_VOLUMEDOWN)
+			MATRIX_KEY(0, 1, KEY_VOLUMEUP)>;
+	debounce-delay-ms = <16>;
+	status = "okay";
+};
+
+/*
+ * SPI0: Goodix fingerprint sensor / mBack capacitive touch.
+ * Source: [S1]:1152-1184, [S2]:2781-2800 (SPI0 @ 8 MHz, EINT10/GPIO10,
+ * RST=GPIO115, MISO=GPIO95, power from RT5081 LDO 2.8..3.2 V).
+ */
+&spi0 {
+	status = "okay";
+
+	fingerprint@0 {
+		compatible = "goodix,goodix-fp";
+		reg = <0>;
+		spi-max-frequency = <8000000>;
+		interrupt-parent = <&pio>;
+		interrupts = <10 IRQ_TYPE_EDGE_RISING>;
+		reset-gpios = <&pio 115 GPIO_ACTIVE_LOW>;
+		status = "disabled";
+	};
+};
+
+/*
+ * I2C0 (0x11007000, 400 kHz):
+ *   - 0x0c: Secondary rear camera VCM AF (camera_main_two_af)
+ *   - 0x10: Sony IMX386 12 MP monochrome secondary rear camera (RST=GPIO111,
+ *           MIPI switch GPIO85=HIGH)
+ *   - 0x2d: Samsung S5K3P8SP 16 MP front camera (RST=GPIO118, MIPI switch GPIO85=LOW)
+ *   - 0x3e: LCD/AMOLED bias controller (i2c_lcd_bias)
+ *   - 0x5a: TI DRV2604 linear haptic driver (mBack LRA0825, EN=GPIO117)
+ * Source: [S1]:756-800, [S2]:2708-2749.
+ */
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0_pins>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	/* Sony IMX386 12 MP monochrome secondary rear camera (RST=GPIO111, MIPI mux GPIO85=HIGH) */
+	camera-sensor@10 {
+		compatible = "sony,imx386";
+		reg = <0x10>;
+		reset-gpios = <&pio 111 GPIO_ACTIVE_LOW>;
+		status = "disabled";
+	};
+
+	/* Samsung S5K3P8SP 16 MP front camera (RST=GPIO118, MIPI mux GPIO85=LOW) */
+	camera-sensor@2d {
+		compatible = "samsung,s5k3p8sp";
+		reg = <0x2d>;
+		reset-gpios = <&pio 118 GPIO_ACTIVE_LOW>;
+		status = "disabled";
+	};
+
+	haptics@5a {
+		compatible = "ti,drv2604";
+		reg = <0x5a>;
+		enable-gpios = <&pio 117 GPIO_ACTIVE_HIGH>;
+		mode = <0>;
+		library-sel = <6>;
+		status = "disabled";
+	};
+};
+
+/*
+ * I2C1 (0x11014000, 400 kHz):
+ *   - 0x0c: AKM AK09911 magnetometer
+ *   - 0x1e: AF8133 / secondary sensor slot (stock DT)
+ *   - 0x30: MEMSIC MMC3530x magnetometer
+ *   - 0x38: ROHM BH1745 RGB ALS ([S1]:908)
+ *   - 0x48: Sensortek STK3311SR ALS/PS (EINT3/GPIO3)
+ *   - 0x53: Broadcom APDS-9922 ALS/PS (EINT3/GPIO3)
+ *   (Stock DT also holds unpopulated placeholders speaker_amp@34, swithing_charger@6a.)
+ * Source: [S1]:860-933, [S2]:2913-2995.
+ */
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1_pins>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	magnetometer@c {
+		compatible = "asahi-kasei,ak09911";
+		reg = <0x0c>;
+		status = "disabled";
+	};
+
+	light-sensor@53 {
+		compatible = "avago,apds9922";
+		reg = <0x53>;
+		interrupt-parent = <&pio>;
+		interrupts = <3 IRQ_TYPE_EDGE_FALLING>;
+		status = "disabled";
+	};
+};
+
+/*
+ * I2C2 (0x11015000, 200 kHz):
+ *   - 0x30: Cirrus Logic CS43130 Hi-Fi DAC (EINT11/GPIO11, RST=GPIO14, I2S1)
+ *   - 0x34: NXP TFA9891 / TFA9911 SmartPA (RST=GPIO51, IRQ=GPIO12, I2S0)
+ *   - 0x68: InvenSense ICM-20608-D 6-axis IMU (EINT1/GPIO1)
+ *   - 0x6a: STMicroelectronics LSM6DS3 6-axis IMU (second-source, EINT1/GPIO1)
+ * Source: [S1]:935-1010, [S2]:2997-3086.
+ */
+&i2c2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c2_pins>;
+	clock-frequency = <200000>;
+	status = "okay";
+
+	dac@30 {
+		compatible = "cirrus,cs43130";
+		reg = <0x30>;
+		interrupt-parent = <&pio>;
+		interrupts = <11 IRQ_TYPE_EDGE_FALLING>;
+		reset-gpios = <&pio 14 GPIO_ACTIVE_HIGH>;
+		VP-supply = <&vbuck_boost>;
+		VA-supply = <&va_1v8>;
+		VL-supply = <&vcp_1v8>;
+		VD-supply = <&vcp_1v8>;
+		VCP-supply = <&vcp_1v8>;
+		cirrus,xtal-ibias = <2>;
+		status = "disabled";
+	};
+
+	amplifier@34 {
+		compatible = "nxp,tfa9891";
+		reg = <0x34>;
+		interrupt-parent = <&pio>;
+		interrupts = <12 IRQ_TYPE_EDGE_FALLING>;
+		reset-gpios = <&pio 51 GPIO_ACTIVE_HIGH>;
+		status = "disabled";
+	};
+
+	imu@68 {
+		compatible = "invensense,icm20608";
+		reg = <0x68>;
+		interrupt-parent = <&pio>;
+		interrupts = <1 IRQ_TYPE_EDGE_RISING>;
+		status = "disabled";
+	};
+
+	imu@6a {
+		compatible = "st,lsm6ds3";
+		reg = <0x6a>;
+		interrupt-parent = <&pio>;
+		interrupts = <1 IRQ_TYPE_EDGE_RISING>;
+		status = "disabled";
+	};
+};
+
+/*
+ * I2C3 (0x11011000, 100 kHz — see mt6757.dtsi note on stock i2c3/i2c5 reg swap):
+ *   - 0x50: TI TWL80125 camera LDO (EN=GPIO87, [S1]:807)
+ *   - 0x55: TI BQ27532 battery fuel gauge (INT=GPIO5)
+ * Source: [S1]:794-812, [S2]:2821-2839.
+ */
+&i2c3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c3_pins>;
+	clock-frequency = <100000>;
+	status = "okay";
+
+	fuel-gauge@55 {
+		compatible = "ti,bq27532";
+		reg = <0x55>;
+		interrupt-parent = <&pio>;
+		interrupts = <5 IRQ_TYPE_EDGE_FALLING>;
+		status = "disabled";
+	};
+};
+
+/*
+ * I2C4 (0x11017000, 400 kHz):
+ *   - 0x0c: Primary rear camera VCM AF (camera_main_af)
+ *   - 0x1a: Sony IMX386 12 MP RGB primary rear camera (RST=GPIO110, dedicated CSI)
+ *   - 0x38: FocalTech FT6336GU rear subdisplay touchscreen (240x536, IRQ=GPIO9,
+ *           RST=GPIO107, PWR=GPIO101, VDD=MT6355 VMCH)
+ *   - 0x49: STMicroelectronics FTS main touchscreen (1080x1920, IRQ=GPIO6,
+ *           RST=GPIO84, V18=GPIO7, AVDD=MT6355 VGP2, DVDD=MT6355 VCAMD2)
+ * Source: [S1]:1021-1150, [S2]:3103-3193, [S3] twrp-dmesg.txt.
+ */
+&i2c4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c4_pins>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	/* Sony IMX386 12 MP RGB primary rear camera (RST=GPIO110, dedicated CSI port) */
+	camera-sensor@1a {
+		compatible = "sony,imx386";
+		reg = <0x1a>;
+		reset-gpios = <&pio 110 GPIO_ACTIVE_LOW>;
+		status = "disabled";
+	};
+
+	sub-touchscreen@38 {
+		compatible = "edt,edt-ft5406";
+		reg = <0x38>;
+		interrupt-parent = <&pio>;
+		interrupts = <9 IRQ_TYPE_EDGE_FALLING>;
+		reset-gpios = <&pio 107 GPIO_ACTIVE_LOW>;
+		vcc-supply = <&mt6355_vmch>;
+		touchscreen-size-x = <240>;
+		touchscreen-size-y = <536>;
+		status = "disabled";
+	};
+
+	touchscreen@49 {
+		compatible = "st,stmfts";
+		reg = <0x49>;
+		interrupt-parent = <&pio>;
+		interrupts = <6 IRQ_TYPE_LEVEL_LOW>;
+		avdd-supply = <&mt6355_vgp2>;
+		dvdd-supply = <&mt6355_vcamd2>;
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <1920>;
+		status = "disabled";
+	};
+};
+
+/*
+ * I2C5 (0x1100f000, APPM bus — stock used 3.4 MHz HS push-pull [0x33e140];
+ * conservative 400 kHz Fast-Mode set here for mainline bring-up):
+ *   - 0x34: Richtek RT5081 / MediaTek MT6370 Sub-PMIC (upstream drivers/mfd/mt6370.c
+ *           explicitly supports RT5081 VID): switching charger, mx-led RGBLED,
+ *           dual flash LED, LDO (2.8..3.2 V for Goodix FP), display bias DSV,
+ *           IRQ=GPIO4/EINT4 falling edge.
+ *   - 0x4e: RT5081 / MT6370 USB Type-C PD TCPC (IRQ=GPIO88, VCONN=GPIO42).
+ * Source: [S1]:814-858, 1419-1444; [S2]:2849-2893, 4832-4953.
+ */
+&i2c5 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c5_pins>;
+	clock-frequency = <400000>;
+	mediatek,use-push-pull;
+	status = "okay";
+
+	pmic@34 {
+		compatible = "mediatek,mt6370";
+		reg = <0x34>;
+		interrupt-parent = <&pio>;
+		interrupts = <4 IRQ_TYPE_EDGE_FALLING>;
+		interrupt-controller;
+		#address-cells = <0>;
+		#interrupt-cells = <1>;
+		status = "disabled";
+	};
+
+	typec@4e {
+		compatible = "mediatek,mt6370-tcpc";
+		reg = <0x4e>;
+		interrupt-parent = <&pio>;
+		interrupts = <88 IRQ_TYPE_LEVEL_LOW>;
+		status = "disabled";
+	};
+};
+
+/*
+ * Display subsystem notes (DSI0 + DSI1 kept disabled until native MT6757 DRM
+ * display pipeline and panel drivers are ported to Linux 6.18):
+ *   - Main panel (DSI0 @ 0x14022000, SPI 210):
+ *       Samsung d53g_fhd_dsi_cmd_sec, 1080x1920 @ 60 Hz AMOLED, MIPI DSI
+ *       command mode, TE=GPIO44 (0x2c), RST=GPIO158 (0x9e), VCI2V8=GPIO108,
+ *       VIO1V8=GPIO157, DVDD1V8=GPIO7, backlight via MIPI DCS 0x51.
+ *   - Rear subdisplay (DSI1 @ 0x14023000, SPI 211):
+ *       Raydium rm67162_hvga_vdo_m1791, 240x536 AMOLED, MIPI DSI video mode,
+ *       TE1=GPIO190 (0xbe), RST=GPIO191 (0xbf), backlight via MIPI DCS 0x51
+ *       (sub-backlight, clamped 10..255).
+ * Source: [S1]:557-661, 1277-1305; [S2]:443-463, 1690-1850, 3590-3601.
+ */
+&dsi0 {
+	status = "disabled";
+};
+
+&dsi1 {
+	status = "disabled";
+};

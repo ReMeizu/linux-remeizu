@@ -7,3 +7,97 @@
 	model = "Meizu M3 Note (M681)";
 	compatible = "meizu,m681", "mediatek,mt6755";
 };
+
+&pio {
+	lcd_bias_enn_pin: lcd-bias-enn-pin {
+		pins-enn {
+			pinmux = <(MTK_PIN_NO(7) | 0)>;
+			output-high;
+		};
+	};
+};
+
+&lcd_bias {
+	pinctrl-names = "default";
+	pinctrl-0 = <&lcd_bias_enp_pin>, <&lcd_bias_enn_pin>;
+};
+
+&lcd_vsn {
+	enable-gpios = <&pio 7 GPIO_ACTIVE_HIGH>;
+};
+
+&i2c1 {
+	/*
+	 * Motion sensor: InvenSense ICM20608-D (live-verified WHO_AM_I=0xAE
+	 * at 0x69 on M681).
+	 */
+	imu@69 {
+		compatible = "invensense,icm20608d";
+		reg = <0x69>;
+	};
+
+	/*
+	 * Front camera: Samsung S5K5E8YX (5 Mpix, 2-lane CSI-2, ID 0x5e80),
+	 * live-verified on M681 i2c1 with DVDD on MT6351 VGP3 (1.22 V).
+	 * Stock MT6755 s5k5e8yx driver probes {0x20, 0x5a} (7-bit 0x10 / 0x2d),
+	 * matching stock CAMERA_SUB@10 on i2c1.
+	 */
+	camera_front: camera@10 {
+		compatible = "samsung,s5k5e8";
+		reg = <0x10>;
+		avdd-supply = <&mt6351_vcama>;
+		dovdd-supply = <&mt6351_vcamio>;
+		dvdd-supply = <&mt6351_vgp3>;
+		reset-gpios = <&pio 111 GPIO_ACTIVE_LOW>;
+		powerdown-gpios = <&pio 108 GPIO_ACTIVE_LOW>;
+
+		port {
+			cam_front_out: endpoint {
+				data-lanes = <1 2>;
+				remote-endpoint = <&seninf_in1>;
+			};
+		};
+	};
+};
+
+&mipi_tx0 {
+	status = "okay";
+};
+
+&dsi0 {
+	status = "okay";
+	mediatek,data-rate = <960000000>;
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@1 {
+			reg = <1>;
+			dsi0_out: endpoint {
+				remote-endpoint = <&panel_in>;
+			};
+		};
+	};
+
+	panel@0 {
+		compatible = "txd,ili9885", "ilitek,ili9885";
+		reg = <0>;
+		reset-gpios = <&pio 158 GPIO_ACTIVE_HIGH>;
+		vsp-supply = <&lcd_vsp>;
+		vsn-supply = <&lcd_vsn>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lcm_rst_pin>;
+		backlight = <&backlight>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&dsi0_out>;
+			};
+		};
+	};
+};
+
+&ovl0 {
+	mediatek,rotate-180;
+};

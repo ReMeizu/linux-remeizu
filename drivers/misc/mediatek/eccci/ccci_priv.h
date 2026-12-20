@@ -452,7 +452,8 @@ struct ccci_modem {
 	struct mutex state_lock;
 	struct workqueue_struct *wq;
 	struct work_struct boot_work;
-	struct work_struct stop_work;
+	struct work_struct carrier_work;
+	bool net_up;
 	struct delayed_work poll_work;
 	struct timer_list mdtimeout_timer;
 	struct completion handshake_wait;
@@ -491,6 +492,7 @@ void ccci_ccmni_deinit(struct ccci_modem *md);
 bool ccci_ccmni_rx(struct ccci_modem *md, struct sk_buff *skb);
 void ccci_ccmni_xoff_hint(struct ccci_modem *md, int ch);
 void ccci_ccmni_set_carrier(struct ccci_modem *md, bool up);
+void ccci_ccmni_update_carrier(struct work_struct *work);
 
 /* ccci_core.c services used by the other files */
 int ccci_send_packet(struct ccci_modem *md, int ch, struct sk_buff *skb);

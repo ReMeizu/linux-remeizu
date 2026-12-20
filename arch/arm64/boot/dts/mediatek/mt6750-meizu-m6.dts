@@ -199,8 +199,8 @@
  *
  * The stock node also enables mmc-hs200-1_8v/mmc-hs400-1_8v, but it has
  * no vqmmc-supply and the vendor msdc driver switches that rail itself.
- * Mainline needs a proven vqmmc-supply for 1.8 V modes, so HS200/HS400
- * and pinctrl are deliberately not claimed here.
+ * The shared peripherals file selects the MSDC0 mux. Keep HS200/HS400
+ * disabled until the board's vqmmc supply is verified.
  */
 &mmc0 {
 	vmmc-supply = <&mt6353_vemc>;
@@ -208,6 +208,22 @@
 	non-removable;
 	no-sd;
 	no-sdio;
+	status = "okay";
+};
+
+/*
+ * Mali-T860MP2 GPU. The SoC-level node lives in mt6750.dtsi
+ * (mali@13040000, SPI 218/217/216, mfgcfg MFG_BG3D gate, MFG MTCMOS);
+ * enabling it here matches the stock kernel where Mali is "okay", and
+ * mt6750.dtsi gpu_opp_table provides the 600 / 448.5 / 299 MHz points.
+ * MFG is powered by panfrost's power-domains before the mfgcfg gate is
+ * written, so no boot-time MTCMOS poke happens.
+ */
+&mfgcfg {
+	status = "okay";
+};
+
+&gpu {
 	status = "okay";
 };
 

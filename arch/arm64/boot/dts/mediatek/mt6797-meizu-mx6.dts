@@ -329,25 +329,19 @@
 };
 
 /*
- * The stock MX6 wires the port as OTG (ID on GPIO181 via the IDDIG pin
- * function, VBUS drive on GPIO94 via USB_DRVVBUS), but mainline has no
- * MT6797 ID/role driver and no FUSB340 Type-C mux driver, so all that can
- * be described is the DRD controller itself. Note that mtu3 derives the
- * runtime role from its Kconfig choice, not from dr_mode: with the default
- * USB_MTU3_DUAL_ROLE both host and gadget are built and the driver forces
- * HOST mode, which is why the xHCI child is enabled below.
+ * Under CONFIG_USB_MTU3_DUAL_ROLE=y, mtu3_plat.c honors dr_mode from DT:
+ * "otg" without extcon/usb-role-switch forces HOST mode (is_host=true) and
+ * blocks UDC/ADB enumeration. Pin peripheral mode until a Type-C role
+ * switch driver is wired.
  */
 &ssusb {
 	vusb33-supply = <&mt6351_vusb33>;
-	vbus-supply = <&vbus>;
-	dr_mode = "otg";
+	dr_mode = "peripheral";
 	status = "okay";
 };
 
 &usb_host {
-	vusb33-supply = <&mt6351_vusb33>;
-	vbus-supply = <&vbus>;
-	status = "okay";
+	status = "disabled";
 };
 
 &mipi_tx0 {

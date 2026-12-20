@@ -54,6 +54,7 @@ Devices and I/O
    vduse
    isapnp
    mtk_ccci
+   mtk_ccci_fs
 
 Everything else
 ===============

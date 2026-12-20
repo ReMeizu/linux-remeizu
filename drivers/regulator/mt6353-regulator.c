@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * MediaTek MT6353 storage LDOs: VEMC, VMCH and VMC.
+ * MediaTek MT6353 storage and USB LDOs.
  *
  * Register addresses, enable bits and voltage tables come from the
  * MediaTek 3.18 MT6353 BSP driver, not from the MT6351/MT6358 mainline
@@ -90,6 +90,50 @@ static const struct regulator_desc mt6353_regulators[] = {
 		   MT6353_VMC_ANA_CON0, GENMASK(10, 8)),
 };
 
+/* MT6353 BSP: PMIC_DA_QI_VUSB33_EN is the readback, not the SW enable. */
+static int mt6353_vusb33_is_enabled(struct regulator_dev *rdev)
+{
+	unsigned int val;
+	int ret;
+
+	ret = regmap_read(rdev->regmap, MT6353_LDO1_VUSB33_CON0, &val);
+	if (ret)
+		return ret;
+
+	return !!(val & BIT(15));
+}
+
+static const struct regulator_ops mt6353_vusb33_ops = {
+	.enable = regulator_enable_regmap,
+	.disable = regulator_disable_regmap,
+	.is_enabled = mt6353_vusb33_is_enabled,
+};
+
+static const struct regulator_desc mt6353_vusb33 = {
+	.name = "vusb33",
+	.of_match = "ldo-vusb33",
+	.regulators_node = "regulators",
+	.id = ARRAY_SIZE(mt6353_regulators),
+	.ops = &mt6353_vusb33_ops,
+	.type = REGULATOR_VOLTAGE,
+	.owner = THIS_MODULE,
+	.n_voltages = 1,
+	.fixed_uV = 3300000,
+	.enable_reg = MT6353_LDO1_VUSB33_CON0,
+	.enable_mask = BIT(1),
+};
+
+/* Do not let late unused-regulator cleanup change boards without a USB node. */
+static bool mt6353_has_vusb33(struct device_node *pmic)
+{
+	struct device_node *regs __free(device_node) =
+		of_get_available_child_by_name(pmic, "regulators");
+	struct device_node *rail __free(device_node) =
+		of_get_available_child_by_name(regs, "ldo-vusb33");
+
+	return rail != NULL;
+}
+
 static int mt6353_regulator_probe(struct platform_device *pdev)
 {
 	struct mt6397_chip *chip = dev_get_drvdata(pdev->dev.parent);
@@ -129,6 +173,13 @@ static int mt6353_regulator_probe(struct platform_device *pdev)
 					     mt6353_regulators[i].name);
 	}
 
+	if (mt6353_has_vusb33(pdev->dev.of_node)) {
+		rdev = devm_regulator_register(&pdev->dev, &mt6353_vusb33, &config);
+		if (IS_ERR(rdev))
+			return dev_err_probe(&pdev->dev, PTR_ERR(rdev),
+					     "failed to register vusb33\n");
+	}
+
 	return 0;
 }
 
@@ -145,5 +196,5 @@ static struct platform_driver mt6353_regulator_driver = {
 };
 module_platform_driver(mt6353_regulator_driver);
 
-MODULE_DESCRIPTION("MediaTek MT6353 storage regulator driver");
+MODULE_DESCRIPTION("MediaTek MT6353 regulator driver");
 MODULE_LICENSE("GPL");

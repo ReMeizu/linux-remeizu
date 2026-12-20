@@ -229,7 +229,7 @@ static const struct mfd_cell mt6351_devs[] = {
 static const struct mfd_cell mt6353_devs[] = {
 	{ .name = "mt6353-regulator" },
 	{
-		.name = "mt6328-sound",
+		.name = "mt6353-sound",
 		.of_compatible = "mediatek,mt6353-sound"
 	},
 	{

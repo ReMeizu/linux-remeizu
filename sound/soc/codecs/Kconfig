@@ -165,6 +165,7 @@ config SND_SOC_ALL_CODECS
 	imply SND_SOC_MC13783
 	imply SND_SOC_ML26124
 	imply SND_SOC_MT6351
+	imply SND_SOC_MT6353
 	imply SND_SOC_MT6357
 	imply SND_SOC_MT6358
 	imply SND_SOC_MT6359
@@ -2694,6 +2695,14 @@ config SND_SOC_MTK_ACCDET
 
 config SND_SOC_MT6351
 	tristate "MediaTek MT6351 Codec"
+
+config SND_SOC_MT6353
+	tristate "MediaTek MT6353 PMIC Codec"
+	help
+	  Enable support for the MediaTek MT6353 PMIC audio codec
+	  (MT6750 family boards such as Meizu M6, M6T, M3s, and U10).
+	  Uses verified MT6353 PMIC page-0 and MTKAIF register maps
+	  distinct from MT6328 and MT6351.
 
 config SND_SOC_MT6357
 	tristate "MediaTek MT6357 Codec"

@@ -7,3 +7,66 @@
 	model = "Meizu M3 Note (L681)";
 	compatible = "meizu,l681", "mediatek,mt6755";
 };
+
+&pio {
+	/* L681 TPS65132 ENN is GPIO11 (M681 uses GPIO7). */
+	lcd_bias_enn_pin: lcd-bias-enn-pin {
+		pins-enn {
+			pinmux = <(MTK_PIN_NO(11) | 0)>;
+			output-high;
+		};
+	};
+};
+
+&lcd_bias {
+	pinctrl-names = "default";
+	pinctrl-0 = <&lcd_bias_enp_pin>, <&lcd_bias_enn_pin>;
+};
+
+&lcd_vsn {
+	enable-gpios = <&pio 11 GPIO_ACTIVE_HIGH>;
+};
+
+&i2c1 {
+	/*
+	 * Motion sensor: ST LSM6DS3 at 0x6a (live-verified on L681 i2c-1:
+	 * WHO_AM_I reg 0x0f = 0x69).
+	 */
+	imu@6a {
+		compatible = "st,lsm6ds3";
+		reg = <0x6a>;
+	};
+
+	/*
+	 * Front camera: OmniVision OV5670 (5 Mpix, 2-lane CSI-2, ID 0x5670),
+	 * live-verified on L681 i2c1 at 8-bit 0x6c (7-bit 0x36) with DVDD on
+	 * MT6351 VGP3 (1.22 V). Note: CONFIG_VIDEO_OV5670 is unset in compact
+	 * and upstream ov5670 expects 19.2 MHz xvclk vs MT6755 24 MHz MCLK.
+	 */
+	camera_front: camera@36 {
+		compatible = "ovti,ov5670";
+		reg = <0x36>;
+		avdd-supply = <&mt6351_vcama>;
+		dovdd-supply = <&mt6351_vcamio>;
+		dvdd-supply = <&mt6351_vgp3>;
+		reset-gpios = <&pio 111 GPIO_ACTIVE_LOW>;
+		powerdown-gpios = <&pio 108 GPIO_ACTIVE_LOW>;
+
+		port {
+			cam_front_out: endpoint {
+				data-lanes = <1 2>;
+				remote-endpoint = <&seninf_in1>;
+			};
+		};
+	};
+};
+
+/*
+ * Display: L681 carries Himax HX8399 (hx8399_fhd_dsi_vdo_txd_auo_al1518,
+ * 1080x1920, LK VRAM 0x1be0000 at 0xf93e0000 on 3 GB SKU). Linux 6.18 has
+ * no HX8399 panel driver yet, so DSI0 stays disabled rather than binding
+ * the incompatible M681 ILI9885 panel driver.
+ */
+&dsi0 {
+	status = "disabled";
+};

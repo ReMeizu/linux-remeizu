@@ -5,6 +5,8 @@ config MTK_CONNSYS
 	depends on ARCH_MEDIATEK || COMPILE_TEST
 	depends on OF
 	depends on CFG80211
+	select MFD_SYSCON
+	select REGMAP
 	help
 	  Say Y to enable the driver for the MediaTek CONNSYS combo
 	  connectivity subsystem found on the MT6735/MT6737M, MT6750/MT6755

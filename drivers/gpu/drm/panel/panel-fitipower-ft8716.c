@@ -92,27 +92,62 @@ static int ft8716_power_on(struct ft8716 *ctx)
 {
 	int ret;
 
-	ret = regulator_bulk_enable(ARRAY_SIZE(ctx->supplies), ctx->supplies);
+	/*
+	 * Stock lcm_power_switch(1), reproduced step for step:
+	 *   VDDI18 on, 5 ms, reset low, 5 ms, reset high, 5 ms,
+	 *   ENP on, 5 ms, ENN on, 5 ms, reset low, 1 ms, reset high, 10 ms.
+	 *
+	 * The order matters: the first reset pulse must land with VDDI only,
+	 * before the bias rails come up, and the second pulse must see both
+	 * bias rails already on.  Enabling every rail first and pulsing reset
+	 * afterwards gives the DDIC a power-on sequence it was never
+	 * specified for.
+	 *
+	 * supplies are ordered [vddi, avdd, avee] as in the binding.
+	 */
+	ret = regulator_enable(ctx->supplies[0].consumer);
 	if (ret < 0)
 		return ret;
+	usleep_range(5000, 6000);
 
-	/* lcm_power_switch(1): two reset pulses around the bias rails. */
 	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
 	usleep_range(5000, 6000);
 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
 	usleep_range(5000, 6000);
+
+	ret = regulator_enable(ctx->supplies[1].consumer);
+	if (ret < 0)
+		goto err_vddi;
+	usleep_range(5000, 6000);
+
+	ret = regulator_enable(ctx->supplies[2].consumer);
+	if (ret < 0)
+		goto err_enp;
+	usleep_range(5000, 6000);
+
 	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
 	usleep_range(1000, 2000);
 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
 	usleep_range(10000, 11000);
 
 	return 0;
+
+err_enp:
+	regulator_disable(ctx->supplies[1].consumer);
+err_vddi:
+	regulator_disable(ctx->supplies[0].consumer);
+	return ret;
 }
 
 static void ft8716_power_off(struct ft8716 *ctx)
 {
+	/* Stock lcm_power_switch(0): ENN off, ENP off, VDDI off, reset low. */
+	regulator_disable(ctx->supplies[2].consumer);
+	usleep_range(5000, 6000);
+	regulator_disable(ctx->supplies[1].consumer);
+	usleep_range(5000, 6000);
+	regulator_disable(ctx->supplies[0].consumer);
 	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
-	regulator_bulk_disable(ARRAY_SIZE(ctx->supplies), ctx->supplies);
 }
 
 static int ft8716_prepare(struct drm_panel *panel)

@@ -83,7 +83,7 @@ config SND_SOC_MT6755_MT6351
 config SND_SOC_MT6755_MT6353
 	tristate "ASoC Audio driver for MT6750 with MT6353 codec"
 	depends on SND_SOC_MT6755 && MTK_PMIC_WRAP
-	select SND_SOC_MT6328
+	select SND_SOC_MT6353
 	select SND_SOC_MTK_ACCDET
 	help
 	  This adds the ASoC machine driver for MediaTek MT6750 boards

@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Flyme Y15 and U10 both use SPI 72 (musb-hdrc) and INFRA_SSUSB_TOP.
+ * Only the USB2 device path is described. No VBUS source or host IRQ.
+ */
+#include <dt-bindings/phy/phy.h>
+
+&pmic {
+	regulators {
+		mt6353_vusb33: ldo-vusb33 {
+			regulator-name = "vusb33";
+			regulator-min-microvolt = <3300000>;
+			regulator-max-microvolt = <3300000>;
+			regulator-enable-ramp-delay = <240>;
+			regulator-boot-on;
+		};
+	};
+};
+
+/ {
+	usb@11271000 {
+		compatible = "mediatek,mt6755-mtu3", "mediatek,mtu3";
+		/* ssusb_base + SSUSB_DEV_BASE, ssusb_sif + IPPC */
+		reg = <0 0x11271000 0 0x2e00>, <0 0x11280700 0 0x100>;
+		reg-names = "mac", "ippc";
+		interrupts = <GIC_SPI 72 IRQ_TYPE_LEVEL_LOW>;
+		interrupt-names = "device";
+		clocks = <&infrasys CLK_INFRA_SSUSB_TOP>;
+		clock-names = "sys_ck";
+		phys = <&usb2port0 PHY_TYPE_USB2>;
+		vusb33-supply = <&mt6353_vusb33>;
+		dr_mode = "peripheral";
+		maximum-speed = "high-speed";
+	};
+
+	t-phy@11290000 {
+		compatible = "mediatek,mt6755-tphy", "mediatek,generic-tphy-v1";
+		reg = <0 0x11290000 0 0x700>;
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/* V1 frequency meter at SIF2 + 0x100, COM at SIF2 + 0x800. */
+		usb2port0: usb-phy@11290800 {
+			reg = <0 0x11290800 0 0x100>;
+			clocks = <&infrasys CLK_INFRA_SSUSB_TOP>;
+			clock-names = "ref";
+			#phy-cells = <1>;
+		};
+	};
+};

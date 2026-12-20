@@ -22,6 +22,8 @@
 
 /dts-v1/;
 
+#include <dt-bindings/gpio/gpio.h>
+
 #include "mt6753.dtsi"
 #include "mt6328.dtsi"
 
@@ -108,6 +110,43 @@
 				 <PINMUX_GPIO75__FUNC_UTXD0>;
 		};
 	};
+
+	ctp_pins: ctp-pins {
+		pins-int {
+			pinmux = <PINMUX_GPIO10__FUNC_GPIO10>;
+			input-enable;
+			bias-disable;
+		};
+
+		pins-rst {
+			pinmux = <PINMUX_GPIO131__FUNC_GPIO131>;
+		};
+	};
+};
+
+/*
+ * FocalTech FT5x46 touchscreen on i2c0 @ 0x38.
+ * Stock DTB: i2c@11007000/cap_touch@38 ("focaltech,ft5x46"),
+ * EINT10 falling (GPIO10), reset GPIO131 (0x83), vtouch = ldo_vgp1,
+ * 1080x1920, max 5 touch points.
+ */
+&i2c0 {
+	status = "okay";
+
+	touchscreen@38 {
+		compatible = "focaltech,ft5x46";
+		reg = <0x38>;
+		interrupt-parent = <&pio>;
+		interrupts = <10 IRQ_TYPE_EDGE_FALLING>;
+		interrupt-names = "irq";
+		reset-gpios = <&pio 131 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ctp_pins>;
+		vcc-supply = <&mt6328_vgp1_reg>;
+		touchscreen-size-x = <1080>;
+		touchscreen-size-y = <1920>;
+		focaltech,max-touch-number = <5>;
+	};
 };
 
 &uart0 {
@@ -138,6 +177,16 @@
 	disable-wp;
 	no-sd;
 	no-sdio;
+	status = "okay";
+};
+
+/* Stock usb20@11200000 (MUSB + T-PHY, SPI 72), same wiring as m5s/m5c. */
+&usb2 {
+	dr_mode = "peripheral";
+	status = "okay";
+};
+
+&usb2phy {
 	status = "okay";
 };
 

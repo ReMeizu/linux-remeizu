@@ -265,6 +265,7 @@
 	watchdog: watchdog@10007000 {
 		compatible = "mediatek,mt6797-wdt", "mediatek,mt6589-wdt";
 		reg = <0 0x10007000 0 0x100>;
+		#reset-cells = <1>;
 	};
 
 	apmixedsys: apmixed@1000c000 {
@@ -586,7 +587,11 @@
 		interrupts = <GIC_SPI 127 IRQ_TYPE_LEVEL_LOW>;
 		phys = <&u2port0 PHY_TYPE_USB2>,
 		       <&u3port0 PHY_TYPE_USB3>;
-		clocks = <&infrasys CLK_INFRA_ICUSB>,
+		/*
+		 * Stock MX6 usb3_phy uses infracfg IDs 69 (SSUSB_BUS), 75 (SSUSB_SYS)
+		 * and 76 (SSUSB_REF). CLK_INFRA_ICUSB (ID 9) is the USB11/ICUSB gate.
+		 */
+		clocks = <&infrasys CLK_INFRA_SSUSB_SYS>,
 			 <&infrasys CLK_INFRA_SSUSB_REF>;
 		clock-names = "sys_ck", "ref_ck";
 		#address-cells = <2>;
@@ -599,7 +604,7 @@
 			reg = <0 0x11270000 0 0x1000>;
 			reg-names = "mac";
 			interrupts = <GIC_SPI 126 IRQ_TYPE_LEVEL_LOW>;
-			clocks = <&infrasys CLK_INFRA_ICUSB>,
+			clocks = <&infrasys CLK_INFRA_SSUSB_SYS>,
 				 <&infrasys CLK_INFRA_SSUSB_REF>;
 			clock-names = "sys_ck", "ref_ck";
 			status = "disabled";
@@ -966,13 +971,19 @@
 	 * (mt_gpufreq.c:128-172, 281-288).
 	 */
 	spm: power-controller@10006000 {
-		compatible = "mediatek,mt6797-power-controller";
+		compatible = "mediatek,mt6797-power-controller", "syscon";
 		reg = <0 0x10006000 0 0x1000>;
 		#address-cells = <1>;
 		#size-cells = <0>;
 		#power-domain-cells = <1>;
 		access-controllers = <&infrasys>;
 		mediatek,infracfg = <&infrasys>;
+
+		power-domain@MT6797_POWER_DOMAIN_CONN {
+			reg = <MT6797_POWER_DOMAIN_CONN>;
+			#power-domain-cells = <0>;
+			mediatek,infracfg = <&infrasys>;
+		};
 
 		power-domain@MT6797_POWER_DOMAIN_MFG_ASYNC {
 			reg = <MT6797_POWER_DOMAIN_MFG_ASYNC>;
@@ -1147,28 +1158,33 @@
 		};
 	};
 
-	/* CONSYS on MT6797: CONN2AP sleep mask at MCU +0x1350, AP2CONN
-	 * oscillator control at topckgen +0x1f00 and the top AXI protection
-	 * at +0x1220/+0x1228. */
+	/*
+	 * CONSYS on MT6797 (MX6): exclusive MCU/BTIF/APDMA register windows;
+	 * SPM CONN MTCMOS (+INFRA TOPAXI bits 17/18), TOPRGU CPU SW reset,
+	 * and infrasys EMI remap (+0x340) / CONN2AP sleep mask (+0x350) are
+	 * bound via phandles.
+	 */
 	connsys: connsys@18070000 {
 		compatible = "mediatek,mt6797-connsys";
 		reg = <0 0x18070000 0 0x1000>,
-		      <0 0x10007000 0 0x1000>,
-		      <0 0x10000000 0 0x1000>,
-		      <0 0x10006000 0 0x1000>,
-		      <0 0x18070000 0 0x1000>,
 		      <0 0x1100c000 0 0x1000>,
-		      <0 0x11000780 0 0x80>,
-		      <0 0x11000800 0 0x80>;
-		reg-names = "mcu", "ap_rgu", "topckgen", "spm", "axi",
-			    "btif", "btif_tx_dma", "btif_rx_dma";
-		interrupts = <GIC_SPI 90 IRQ_TYPE_LEVEL_LOW>,
-			     <GIC_SPI 90 IRQ_TYPE_LEVEL_LOW>,
-			     <GIC_SPI 111 IRQ_TYPE_LEVEL_LOW>,
-			     <GIC_SPI 112 IRQ_TYPE_LEVEL_LOW>;
-		interrupt-names = "btif", "btif_tx_dma", "btif_rx_dma";
-		clocks = <&infrasys CLK_INFRA_BTIF>;
-		clock-names = "btif";
+		      <0 0x11000a00 0 0x80>,
+		      <0 0x11000a80 0 0x80>;
+		reg-names = "mcu", "btif", "btif_tx_dma", "btif_rx_dma";
+		interrupts = <GIC_SPI 130 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 116 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 117 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 284 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 285 IRQ_TYPE_LEVEL_LOW>;
+		interrupt-names = "btif", "btif_tx_dma", "btif_rx_dma",
+				  "bgf", "wdt";
+		clocks = <&infrasys CLK_INFRA_BTIF>,
+			 <&infrasys CLK_INFRA_AP_DMA>;
+		clock-names = "btif", "btif_dma";
+		power-domains = <&spm MT6797_POWER_DOMAIN_CONN>;
+		resets = <&watchdog 12>;
+		reset-names = "connsys_cpu";
+		mediatek,infracfg = <&infrasys>;
 		mediatek,connsys-chip-id = <0x6797>;
 		status = "disabled";
 	};

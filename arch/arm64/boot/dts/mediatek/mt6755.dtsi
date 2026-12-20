@@ -660,10 +660,11 @@
 			      <0 0x10236000 0 0x2000>;
 		};
 
-		watchdog@10007000 {
+		watchdog: watchdog@10007000 {
 			compatible = "mediatek,mt6755-wdt",
 						 "mediatek,mt6589-wdt";
 			reg = <0 0x10007000 0 0x100>;
+			#reset-cells = <1>;
 		};
 
 		uart0: serial@11002000 {
@@ -866,9 +867,12 @@
 			 */
 			interrupts = <GIC_SPI 72 IRQ_TYPE_LEVEL_LOW>;
 			phys = <&usb2port0 PHY_TYPE_USB2>;
-			clocks = <&infrasys CLK_INFRA_ICUSB>,
-				 <&infrasys CLK_INFRA_SSUSB_TOP>;
-			clock-names = "sys_ck", "ref_ck";
+			/*
+			 * Stock M681/L681 DTBs wire SSUSB-CLOCK to infrasys ID 52
+			 * (CLK_INFRA_SSUSB_TOP). CLK_INFRA_ICUSB (ID 7) is USB11.
+			 */
+			clocks = <&infrasys CLK_INFRA_SSUSB_TOP>;
+			clock-names = "sys_ck";
 			#address-cells = <2>;
 			#size-cells = <2>;
 			ranges;
@@ -881,9 +885,8 @@
 				reg-names = "mac";
 				/* xhci (host) interrupt = GIC_SPI 73 per stock m681 dtsi */
 				interrupts = <GIC_SPI 73 IRQ_TYPE_LEVEL_LOW>;
-				clocks = <&infrasys CLK_INFRA_ICUSB>,
-					 <&infrasys CLK_INFRA_SSUSB_TOP>;
-				clock-names = "sys_ck", "ref_ck";
+				clocks = <&infrasys CLK_INFRA_SSUSB_TOP>;
+				clock-names = "sys_ck";
 				status = "disabled";
 			};
 		};
@@ -972,6 +975,11 @@
 			 */
 			access-controllers = <&infrasys>;
 			mediatek,infracfg = <&infrasys>;
+
+			power-domain@MT6755_POWER_DOMAIN_CONN {
+				reg = <MT6755_POWER_DOMAIN_CONN>;
+				#power-domain-cells = <0>;
+			};
 
 			power-domain@MT6755_POWER_DOMAIN_DISP {
 				reg = <MT6755_POWER_DOMAIN_DISP>;
@@ -1196,28 +1204,32 @@
 		status = "disabled";
 	};
 
-	/* CONSYS on MT6755/MT6750: same layout as MT6735, BTIF clock
-	 * comes from the infra subsystem and the SPM power domain is
-	 * controlled through the SCPSYS block instead. */
+	/*
+	 * CONSYS on MT6755: exclusive MCU/BTIF/APDMA register windows;
+	 * SPM CONN MTCMOS (+INFRA TOPAXI bits 13/14), TOPRGU CPU SW reset,
+	 * and infrasys EMI remap (+0x340) are bound via phandles.
+	 */
 	connsys: connsys@18070000 {
 		compatible = "mediatek,mt6755-connsys";
 		reg = <0 0x18070000 0 0x1000>,
-		      <0 0x10007000 0 0x1000>,
-		      <0 0x10000000 0 0x1000>,
-		      <0 0x10006000 0 0x1000>,
-		      <0 0x18070000 0 0x1000>,
 		      <0 0x1100c000 0 0x1000>,
 		      <0 0x11000780 0 0x80>,
 		      <0 0x11000800 0 0x80>;
-		reg-names = "mcu", "ap_rgu", "topckgen", "spm", "axi",
-			    "btif", "btif_tx_dma", "btif_rx_dma";
-		interrupts = <GIC_SPI 90 IRQ_TYPE_LEVEL_LOW>,
-			     <GIC_SPI 90 IRQ_TYPE_LEVEL_LOW>,
+		reg-names = "mcu", "btif", "btif_tx_dma", "btif_rx_dma";
+		interrupts = <GIC_SPI 112 IRQ_TYPE_LEVEL_LOW>,
 			     <GIC_SPI 111 IRQ_TYPE_LEVEL_LOW>,
-			     <GIC_SPI 112 IRQ_TYPE_LEVEL_LOW>;
-		interrupt-names = "btif", "btif_tx_dma", "btif_rx_dma";
-		clocks = <&infrasys CLK_INFRA_BTIF>;
-		clock-names = "btif";
+			     <GIC_SPI 116 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 237 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 239 IRQ_TYPE_LEVEL_LOW>;
+		interrupt-names = "btif", "btif_tx_dma", "btif_rx_dma",
+				  "bgf", "wdt";
+		clocks = <&infrasys CLK_INFRA_BTIF>,
+			 <&infrasys CLK_INFRA_AP_DMA>;
+		clock-names = "btif", "btif_dma";
+		power-domains = <&spm MT6755_POWER_DOMAIN_CONN>;
+		resets = <&watchdog 12>;
+		reset-names = "connsys_cpu";
+		mediatek,infracfg = <&infrasys>;
 		mediatek,connsys-chip-id = <0x6755>;
 		status = "disabled";
 	};

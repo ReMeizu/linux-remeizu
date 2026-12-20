@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /*
- * MediaTek MT6353 PMIC register offsets (storage-only subset).
+ * MediaTek MT6353 PMIC register offsets (storage and USB subset).
  *
  * All values are taken from the MediaTek 3.18 BSP:
  *   drivers/misc/mediatek/include/mt-plat/mt6755/include/mach/mt6353_hw.h
@@ -18,11 +18,12 @@
 
 /*
  * LDO control registers. Bits used here:
- *   bit 1 = LDO enable (all three rails), mt6353_hw.h:5883-5884,
- *           5937-5938 and 6020-6021.
+ *   bit 1 = LDO enable (all four rails), mt6353_hw.h:5883-5884,
+ *           5937-5938, 5990-5992 and 6020-6021.
  */
 #define MT6353_LDO_VMC_CON0	0x0a7a	/* mt6353_hw.h:440 */
 #define MT6353_LDO_VMCH_CON0	0x0a80	/* mt6353_hw.h:443 */
+#define MT6353_LDO1_VUSB33_CON0	0x0a86	/* mt6353_hw.h:446 */
 #define MT6353_LDO_VEMC33_CON0	0x0a8a	/* mt6353_hw.h:448 */
 
 /*

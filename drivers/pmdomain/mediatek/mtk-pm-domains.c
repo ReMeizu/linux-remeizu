@@ -976,6 +976,8 @@ static int scpsys_probe(struct platform_device *pdev)
 	}
 
 	scpsys->base = syscon_node_to_regmap(parent->of_node);
+	if (IS_ERR(scpsys->base))
+		scpsys->base = syscon_node_to_regmap(np);
 	if (IS_ERR(scpsys->base)) {
 		dev_err(dev, "no regmap available\n");
 		return PTR_ERR(scpsys->base);
