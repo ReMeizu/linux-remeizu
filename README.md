@@ -21,7 +21,7 @@ separate device tree for each board. M681 and L681 target the same compiled
 kernel core while retaining their different peripherals and board data.
 
 The latest complete compile check used GCC 9.4 and source commit
-[`9a1fe1954`](https://github.com/ReMeizu/linux-remeizu/commit/9a1fe1954a161d15ebdbfc530aeaba73f28e393e)
+[`7551f8246`](https://github.com/ReMeizu/linux-remeizu/commit/7551f82468b2b0b12ca10d19f605294cf072dd81)
 on 2026-09-29. It verified the ARM64 ELF, linked driver symbols and three
 upstream reference DTBs. MT6755 GPIO32 receive-delay configuration and drive
 strength in milliamps remain unsupported pending resolution of vendor data.
